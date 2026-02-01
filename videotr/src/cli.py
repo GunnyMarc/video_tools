@@ -344,7 +344,17 @@ def main(
             config.add_section("Language")
         config.set("Language", "language", language)
 
-    # Step 4: Prompt transcription mode
+    # Step 4: Confirm settings before proceeding
+    while True:
+        proceed = input("Do you want to proceed? [Y/N]: ").strip().upper()
+        if proceed == "Y":
+            break
+        elif proceed == "N":
+            print("Exiting videotr.")
+            sys.exit(0)
+        print("  Invalid selection. Enter Y or N.")
+
+    # Step 5: Prompt transcription mode
     mode = prompt_transcription_mode()
 
     # Step 5: Run the selected mode
