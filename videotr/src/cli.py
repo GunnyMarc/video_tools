@@ -16,7 +16,9 @@ from .extractor import SUPPORTED_FORMATS
 from .config import (
     WHISPER_MODELS, DEVICE_CHOICES,
     check_ffmpeg, initialize_config, load_config, save_config,
-    prompt_location, display_config,
+    prompt_location, display_config, ensure_conf_dir_and_file,
+    configure_settings,
+    clear_cache as clear_pycache,
     get_effective_device, get_effective_language,
 )
 
@@ -305,6 +307,16 @@ def run_batch_mode(config, cli_model, cli_device, cli_language,
     is_flag=True,
     help="Suppress progress output."
 )
+@click.option(
+    "--configure",
+    is_flag=True,
+    help="Review and update videotr.conf settings interactively."
+)
+@click.option(
+    "--clear-cache",
+    is_flag=True,
+    help="Remove all __pycache__ directories and exit."
+)
 def main(
     model: Optional[str],
     device: Optional[str],
@@ -312,7 +324,9 @@ def main(
     style: str,
     keep_audio: bool,
     no_metadata: bool,
-    quiet: bool
+    quiet: bool,
+    configure: bool,
+    clear_cache: bool
 ):
     """
     Video Transcriber - Convert video files to markdown transcripts.
@@ -332,8 +346,23 @@ def main(
     if not quiet:
         print_banner()
 
+    # Handle --clear-cache before anything else
+    if clear_cache:
+        clear_pycache()
+        sys.exit(0)
+
     # Step 1: Check for ffmpeg
     check_ffmpeg()
+
+    # Handle --configure: let user edit existing config entries
+    if configure:
+        ensure_conf_dir_and_file()
+        config = load_config()
+        configure_settings(config)
+        save_config(config)
+        display_config(config)
+        print("Configuration updated.")
+        sys.exit(0)
 
     # Step 2: Initialize configuration (conf dir, videotr.conf, directories)
     config = initialize_config(cli_model=model, cli_device=device)
@@ -346,10 +375,10 @@ def main(
 
     # Step 4: Confirm settings before proceeding
     while True:
-        proceed = input("Do you want to proceed? [Y/N]: ").strip().upper()
-        if proceed == "Y":
+        proceed = input("Do you want to proceed? [Y/n]: ").strip().lower()
+        if proceed in ("", "y"):
             break
-        elif proceed == "N":
+        elif proceed == "n":
             print("Exiting videotr.")
             sys.exit(0)
         print("  Invalid selection. Enter Y or N.")

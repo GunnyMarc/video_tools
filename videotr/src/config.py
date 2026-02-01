@@ -331,6 +331,50 @@ def initialize_config(cli_model: Optional[str] = None,
     return config
 
 
+def configure_settings(config: configparser.ConfigParser) -> configparser.ConfigParser:
+    """
+    Walk through every entry in videotr.conf and let the user change values.
+
+    Current values are shown as defaults; pressing Enter keeps them.
+    If a value is blank, the user is prompted to provide one.
+    """
+    print("")
+    print("=" * 55)
+    print("  videotr Configuration Editor")
+    print("=" * 55)
+
+    for section in config.sections():
+        print(f"\n[{section}]")
+        for key in config.options(section):
+            current = config.get(section, key, fallback="")
+            if current:
+                raw = input(f"  {key} [{current}]: ").strip()
+                if not raw:
+                    raw = current
+            else:
+                raw = input(f"  {key}: ").strip()
+            config.set(section, key, raw)
+
+    print("")
+    return config
+
+
+def clear_cache():
+    """Remove all __pycache__ directories under the project root."""
+    removed = 0
+    for dirpath, dirnames, _ in os.walk(str(BASE_DIR)):
+        for d in dirnames:
+            if d == "__pycache__":
+                target = os.path.join(dirpath, d)
+                shutil.rmtree(target)
+                print(f"  Removed: {target}")
+                removed += 1
+    if removed:
+        print(f"\nCleared {removed} __pycache__ director{'y' if removed == 1 else 'ies'}.")
+    else:
+        print("No __pycache__ directories found.")
+
+
 def get_effective_device(config: configparser.ConfigParser) -> Optional[str]:
     """Get the device setting, returning None for 'auto' (let whisper decide)."""
     device = config.get("Processing", "device", fallback="auto")

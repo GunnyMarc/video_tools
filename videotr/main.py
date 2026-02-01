@@ -8,6 +8,8 @@ Usage:
     python main.py
     python main.py --model medium --device cuda
     python main.py -l en --style detailed
+    python main.py --configure
+    python main.py --clear-cache
     python main.py --help
 
 For more options:
