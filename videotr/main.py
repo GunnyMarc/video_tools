@@ -2,13 +2,13 @@
 """
 Video Transcriber - Main Entry Point
 
-Transcribe .mov, .mpeg, and .mkv video files to markdown.
+Transcribe .mov, .mpeg, .mkv, .mp4, .avi, and .webm video files to markdown.
 
 Usage:
-    python main.py transcribe video.mov
-    python main.py transcribe video.mkv --model medium --style detailed
-    python main.py batch video1.mov video2.mpeg video3.mkv
-    python main.py info video.mov
+    python main.py
+    python main.py --model medium --device cuda
+    python main.py -l en --style detailed
+    python main.py --help
 
 For more options:
     python main.py --help

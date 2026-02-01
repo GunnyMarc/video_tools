@@ -13,9 +13,14 @@ import click
 
 from .pipeline import TranscriptionPipeline
 from .extractor import SUPPORTED_FORMATS
+from .config import (
+    WHISPER_MODELS, DEVICE_CHOICES,
+    check_ffmpeg, initialize_config, load_config, save_config,
+    prompt_location, display_config,
+    get_effective_device, get_effective_language,
+)
 
 
-WHISPER_MODELS = ["tiny", "base", "small", "medium", "large", "large-v2", "large-v3"]
 MARKDOWN_STYLES = ["simple", "timestamped", "detailed", "srt_style"]
 
 
@@ -57,112 +62,84 @@ def validate_video_paths(ctx, param, value):
     return validated
 
 
-@click.group()
-@click.version_option(version="1.0.0", prog_name="video-transcribe")
-def main():
-    """
-    Video Transcriber - Convert video files to markdown transcripts.
+def prompt_transcription_mode() -> str:
+    """Prompt the user to select a transcription mode."""
+    print("")
+    print("Transcription Mode:")
+    print("  1. transcribe  - Transcribe a single video file")
+    print("  2. batch       - Batch transcribe multiple video files")
+    print("")
 
-    Supports .mov, .mpeg, .mkv, .mp4, .avi, and .webm formats.
-    Uses OpenAI Whisper for accurate speech-to-text transcription.
-
-    Examples:
-
-        # Transcribe a single video
-        video-transcribe transcribe video.mov
-
-        # Use a specific model for better accuracy
-        video-transcribe transcribe video.mkv --model medium
-
-        # Batch transcribe multiple videos
-        video-transcribe batch video1.mov video2.mpeg video3.mkv
-
-        # Get video information
-        video-transcribe info video.mov
-    """
-    pass
+    while True:
+        raw = input("Select mode [1/2]: ").strip()
+        if raw == "1" or raw.lower() == "transcribe":
+            return "transcribe"
+        elif raw == "2" or raw.lower() == "batch":
+            return "batch"
+        print("  Invalid selection. Enter 1 or 2.")
 
 
-@main.command()
-@click.argument("video", callback=validate_video_path)
-@click.option(
-    "-o", "--output",
-    type=click.Path(),
-    help="Output markdown file path. Default: <video_name>_transcript.md"
-)
-@click.option(
-    "-m", "--model",
-    type=click.Choice(WHISPER_MODELS, case_sensitive=False),
-    default="base",
-    help="Whisper model to use. Larger models are more accurate but slower."
-)
-@click.option(
-    "-s", "--style",
-    type=click.Choice(MARKDOWN_STYLES, case_sensitive=False),
-    default="timestamped",
-    help="Markdown formatting style."
-)
-@click.option(
-    "-l", "--language",
-    type=str,
-    default=None,
-    help="Language code (e.g., 'en', 'es'). Auto-detects if not specified."
-)
-@click.option(
-    "--device",
-    type=click.Choice(["cuda", "cpu"]),
-    default=None,
-    help="Device to use for transcription. Auto-detects if not specified."
-)
-@click.option(
-    "--keep-audio",
-    is_flag=True,
-    help="Keep the extracted audio file."
-)
-@click.option(
-    "--no-metadata",
-    is_flag=True,
-    help="Exclude metadata from the markdown output."
-)
-@click.option(
-    "-q", "--quiet",
-    is_flag=True,
-    help="Suppress progress output."
-)
-def transcribe(
-    video: str,
-    output: Optional[str],
-    model: str,
-    style: str,
-    language: Optional[str],
-    device: Optional[str],
-    keep_audio: bool,
-    no_metadata: bool,
-    quiet: bool
-):
-    """
-    Transcribe a video file to markdown.
+def get_source_location(config):
+    """Get source file location from config or prompt the user."""
+    source = config.get("Location", "source", fallback=None)
+    if source and os.path.isdir(source):
+        return source, config
 
-    VIDEO: Path to the video file to transcribe.
-    """
+    config = prompt_location(config)
+    save_config(config)
+    return config.get("Location", "source"), config
+
+
+def run_transcribe_mode(config, cli_model, cli_device, cli_language,
+                        style, keep_audio, no_metadata, quiet):
+    """Run single-file transcription mode."""
+    source, config = get_source_location(config)
+
+    # Prompt for specific video file
+    video_path = input("Video file to transcribe (path or filename in source dir): ").strip()
+    if not video_path:
+        click.echo(click.style("No file specified.", fg="red"), err=True)
+        sys.exit(1)
+
+    # Resolve relative to source dir if not absolute
+    if not os.path.isabs(video_path):
+        video_path = os.path.join(source, video_path)
+
+    video_path = os.path.abspath(video_path)
+
+    if not os.path.exists(video_path):
+        click.echo(click.style(f"File not found: {video_path}", fg="red"), err=True)
+        sys.exit(1)
+
+    if Path(video_path).suffix.lower() not in SUPPORTED_FORMATS:
+        click.echo(click.style(
+            f"Unsupported format: {Path(video_path).suffix}. "
+            f"Supported: {', '.join(sorted(SUPPORTED_FORMATS))}",
+            fg="red"), err=True)
+        sys.exit(1)
+
+    model = cli_model or config.get("Model", "model", fallback="base")
+    device = cli_device or get_effective_device(config)
+    language = cli_language or get_effective_language(config)
+    output_dir = config.get("Directories", "output_dir", fallback=None)
+
     if not quiet:
-        print_banner()
-        click.echo(f"Input: {video}")
-        click.echo(f"Model: {model}")
-        click.echo(f"Style: {style}")
+        click.echo(f"Input:    {video_path}")
+        click.echo(f"Model:    {model}")
+        click.echo(f"Style:    {style}")
+        click.echo(f"Language: {language or 'auto-detect'}")
+        click.echo(f"Device:   {device or 'auto-detect'}")
         click.echo("")
 
-    # Create pipeline
     pipeline = TranscriptionPipeline(
         model=model,
         style=style,
         language=language,
         device=device,
         keep_audio=keep_audio,
-        include_metadata=not no_metadata
+        include_metadata=not no_metadata,
     )
 
-    # Progress callback
     def progress_callback(progress: float, message: str):
         if not quiet:
             bar_width = 30
@@ -172,69 +149,75 @@ def transcribe(
             if progress >= 1.0:
                 click.echo("")
 
-    # Process video
-    result = pipeline.process(video, output, progress_callback if not quiet else None)
+    output_path = None
+    if output_dir:
+        output_path = os.path.join(
+            output_dir,
+            Path(video_path).stem + "_transcript.md"
+        )
+
+    result = pipeline.process(video_path, output_path, progress_callback if not quiet else None)
 
     if result.success:
         if not quiet:
             click.echo("")
-            click.echo(click.style("✓ Transcription complete!", fg="green", bold=True))
-            click.echo(f"  Output: {result.output_path}")
+            click.echo(click.style("Transcription complete!", fg="green", bold=True))
+            click.echo(f"  Output:   {result.output_path}")
             click.echo(f"  Language: {result.transcription.language}")
-            click.echo(f"  Words: {result.transcription.word_count:,}")
+            click.echo(f"  Words:    {result.transcription.word_count:,}")
             click.echo(f"  Segments: {result.transcription.segment_count}")
         else:
             click.echo(result.output_path)
     else:
-        click.echo(click.style(f"✗ Error: {result.error}", fg="red"), err=True)
+        click.echo(click.style(f"Error: {result.error}", fg="red"), err=True)
         sys.exit(1)
 
 
-@main.command()
-@click.argument("videos", nargs=-1, required=True, callback=validate_video_paths)
-@click.option(
-    "-o", "--output-dir",
-    type=click.Path(file_okay=False),
-    help="Output directory for transcripts. Default: same as video files."
-)
-@click.option(
-    "-m", "--model",
-    type=click.Choice(WHISPER_MODELS, case_sensitive=False),
-    default="base",
-    help="Whisper model to use."
-)
-@click.option(
-    "-s", "--style",
-    type=click.Choice(MARKDOWN_STYLES, case_sensitive=False),
-    default="timestamped",
-    help="Markdown formatting style."
-)
-@click.option(
-    "-l", "--language",
-    type=str,
-    default=None,
-    help="Language code. Auto-detects if not specified."
-)
-@click.option(
-    "--device",
-    type=click.Choice(["cuda", "cpu"]),
-    default=None,
-    help="Device to use for transcription."
-)
-def batch(
-    videos: List[str],
-    output_dir: Optional[str],
-    model: str,
-    style: str,
-    language: Optional[str],
-    device: Optional[str]
-):
-    """
-    Batch transcribe multiple video files.
+def run_batch_mode(config, cli_model, cli_device, cli_language,
+                   style, keep_audio, no_metadata, quiet):
+    """Run batch transcription mode."""
+    source, config = get_source_location(config)
 
-    VIDEOS: Paths to video files to transcribe.
-    """
-    print_banner()
+    # Prompt for source files
+    print(f"Source directory: {source}")
+    raw = input("Enter video files (comma-separated names/paths, or 'all' for all in source dir): ").strip()
+
+    if not raw:
+        click.echo(click.style("No files specified.", fg="red"), err=True)
+        sys.exit(1)
+
+    if raw.lower() == "all":
+        # Find all supported video files in source dir
+        videos = []
+        for f in sorted(os.listdir(source)):
+            if Path(f).suffix.lower() in SUPPORTED_FORMATS:
+                videos.append(os.path.join(source, f))
+        if not videos:
+            click.echo(click.style(f"No supported video files found in {source}", fg="red"), err=True)
+            sys.exit(1)
+    else:
+        videos = []
+        for entry in raw.split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            if not os.path.isabs(entry):
+                entry = os.path.join(source, entry)
+            entry = os.path.abspath(entry)
+            if not os.path.exists(entry):
+                click.echo(click.style(f"File not found: {entry}", fg="red"), err=True)
+                sys.exit(1)
+            videos.append(entry)
+
+    if not videos:
+        click.echo(click.style("No files to process.", fg="red"), err=True)
+        sys.exit(1)
+
+    model = cli_model or config.get("Model", "model", fallback="base")
+    device = cli_device or get_effective_device(config)
+    language = cli_language or get_effective_language(config)
+    output_dir = config.get("Directories", "output_dir", fallback=None)
+
     click.echo(f"Processing {len(videos)} video(s)...")
     click.echo("")
 
@@ -245,7 +228,9 @@ def batch(
         model=model,
         style=style,
         language=language,
-        device=device
+        device=device,
+        keep_audio=keep_audio,
+        include_metadata=not no_metadata,
     )
 
     def batch_callback(current: int, total: int, message: str):
@@ -279,7 +264,111 @@ def batch(
             click.echo(f"  - {r.output_path}")
 
 
-@main.command()
+@click.command()
+@click.version_option(version="1.0.0", prog_name="video-transcribe")
+@click.option(
+    "-m", "--model",
+    type=click.Choice(WHISPER_MODELS, case_sensitive=False),
+    default=None,
+    help="Whisper model to use. Overrides videotr.conf setting."
+)
+@click.option(
+    "--device",
+    type=click.Choice(["cuda", "cpu"]),
+    default=None,
+    help="Device to use (cuda/cpu). Overrides videotr.conf setting."
+)
+@click.option(
+    "-l", "--language",
+    type=str,
+    default=None,
+    help="Language code (e.g., 'en', 'es'). Overrides videotr.conf setting."
+)
+@click.option(
+    "-s", "--style",
+    type=click.Choice(MARKDOWN_STYLES, case_sensitive=False),
+    default="timestamped",
+    help="Markdown formatting style."
+)
+@click.option(
+    "--keep-audio",
+    is_flag=True,
+    help="Keep the extracted audio file."
+)
+@click.option(
+    "--no-metadata",
+    is_flag=True,
+    help="Exclude metadata from the markdown output."
+)
+@click.option(
+    "-q", "--quiet",
+    is_flag=True,
+    help="Suppress progress output."
+)
+def main(
+    model: Optional[str],
+    device: Optional[str],
+    language: Optional[str],
+    style: str,
+    keep_audio: bool,
+    no_metadata: bool,
+    quiet: bool
+):
+    """
+    Video Transcriber - Convert video files to markdown transcripts.
+
+    Supports .mov, .mpeg, .mkv, .mp4, .avi, and .webm formats.
+    Uses OpenAI Whisper for accurate speech-to-text transcription.
+
+    At startup, reads or creates videotr.conf in the conf/ directory.
+    Command-line flags override configuration file defaults.
+
+    Examples:
+
+        python main.py --model medium --device cuda
+
+        python main.py -l en --style detailed
+    """
+    if not quiet:
+        print_banner()
+
+    # Step 1: Check for ffmpeg
+    check_ffmpeg()
+
+    # Step 2: Initialize configuration (conf dir, videotr.conf, directories)
+    config = initialize_config(cli_model=model, cli_device=device)
+
+    # Step 3: Override language if CLI flag provided
+    if language:
+        if not config.has_section("Language"):
+            config.add_section("Language")
+        config.set("Language", "language", language)
+
+    # Step 4: Prompt transcription mode
+    mode = prompt_transcription_mode()
+
+    # Step 5: Run the selected mode
+    if mode == "transcribe":
+        run_transcribe_mode(
+            config, model, device, language,
+            style, keep_audio, no_metadata, quiet
+        )
+    else:
+        run_batch_mode(
+            config, model, device, language,
+            style, keep_audio, no_metadata, quiet
+        )
+
+
+# Keep subcommand access for direct invocation
+@click.group()
+@click.version_option(version="1.0.0", prog_name="video-transcribe")
+def cli_group():
+    """Video Transcriber - subcommand interface."""
+    pass
+
+
+@cli_group.command()
 @click.argument("video", callback=validate_video_path)
 def info(video: str):
     """
@@ -309,7 +398,7 @@ def info(video: str):
         click.echo(f"  Channels: {video_info.get('channels', 'Unknown')}")
 
 
-@main.command()
+@cli_group.command()
 def models():
     """List available Whisper models with descriptions."""
     print_banner()
@@ -337,7 +426,7 @@ def models():
     click.echo("  - Use 'large-v3' for best quality (requires GPU)")
 
 
-@main.command()
+@cli_group.command()
 def formats():
     """List supported video formats."""
     print_banner()
