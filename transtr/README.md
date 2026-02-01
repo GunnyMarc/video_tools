@@ -1,6 +1,6 @@
 # Transtr
 
-**Video Transcription Summarizer** — a config-driven CLI application that summarizes video transcription files using local LLMs via [Ollama](https://ollama.com). Transtr reads input files from a configured directory, applies summarization instructions through a selected model, and writes markdown summaries to an output directory.
+**Video Transcription Summarizer** — a config-driven CLI application that summarizes video transcription files using LLMs via [Ollama](https://ollama.com) or [Anthropic Claude](https://www.anthropic.com). Transtr reads input files from a configured directory, applies summarization instructions through a selected model, and writes markdown summaries to an output directory.
 
 ## Features
 
@@ -10,14 +10,18 @@
 - User-configurable instructions file and directory
 - Supports input formats: `.txt`, `.md`, `.csv`, `.rtf`, `.tsv`
 - Verbose per-file processing output
-- Datetime-stamped log files written to `stage_dir`
+- Datetime-stamped log files written to `log_dir`
 - Batch processing with per-file error handling
+- `--configure` switch for interactive reconfiguration of all settings
+- Dual model provider support — local Ollama models and cloud-based Anthropic Claude models
+- User-selectable log directory (`log_dir`) separate from staging
 
 ## Prerequisites
 
 - Python 3.10+
-- [Ollama](https://ollama.com) installed and running locally
+- [Ollama](https://ollama.com) installed and running locally (for Ollama models)
 - At least one Ollama model pulled (see [Model Installation](#model-installation))
+- `ANTHROPIC_API_KEY` environment variable set (for Anthropic Claude models)
 
 ### Supported Operating Systems
 
@@ -48,21 +52,33 @@ pip install -r requirements.txt
 python main.py
 ```
 
+### Command-Line Options
+
+| Flag | Description |
+|------|-------------|
+| `--configure`, `-conf` | Enter interactive reconfiguration mode to update all settings in `conf/transtr.conf`, then exit |
+
+```bash
+# Reconfigure all settings interactively
+python main.py --configure
+```
+
 ### Startup Sequence
 
 1. Check for `./conf/transtr.conf` — create `./conf/` directory and file if missing
 2. Detect host OS and store in config
 3. Verify Python 3.10+
-4. If no model in config, prompt user to select from: `llama:latest`, `mistral:latest`, `gemma:latest`
-5. Verify the selected model is installed via `ollama list` — exit with install instructions if missing
-6. Check config for `input_dir`, `stage_dir`, `output_dir`, `instructions_dir` — prompt user for any missing paths, create directories as needed
-7. Check config for `instructions_file` — prompt user for filename, verify it exists in `instructions_dir` with read permissions. Exit if not found.
-8. Display current configuration (model, OS, all directories, instructions file)
-9. Validate files in `input_dir` — warn and skip unsupported formats
-10. Show file count, prompt `(Y/n)` to proceed
-11. Process each file through Ollama, write `.md` output to `output_dir`
-12. Print summary to console, write timestamped log to `stage_dir`
-13. Exit
+4. If `--configure` flag is set, enter interactive reconfiguration mode and exit
+5. If no model in config, prompt user to select from available Ollama and Anthropic models
+6. Verify the selected model is installed via `ollama list` (Ollama models) or validate `ANTHROPIC_API_KEY` (Anthropic models) — exit with instructions if missing
+7. Check config for `input_dir`, `stage_dir`, `output_dir`, `instructions_dir`, `log_dir` — prompt user for any missing paths, create directories as needed
+8. Check config for `instructions_file` — prompt user for filename, verify it exists in `instructions_dir` with read permissions. Exit if not found.
+9. Display current configuration (model, OS, all directories, instructions file)
+10. Validate files in `input_dir` — warn and skip unsupported formats
+11. Show file count, prompt `(Y/n)` to proceed
+12. Process each file through the selected model, write `.md` output to `output_dir`
+13. Print summary to console, write timestamped log to `log_dir`
+14. Exit
 
 ### Example Session
 
@@ -82,6 +98,7 @@ python main.py
   stage_dir        : /path/to/stage
   output_dir       : /path/to/output
   instructions_dir : /path/to/instructions
+  log_dir          : /path/to/logs
   instructions_file: summarize_notes.md
 -----------------------------
 
@@ -111,7 +128,7 @@ Proceed? (Y/n): Y
   [OK] demo_transcript.md
   [OK] quarterly_review.csv
 
-  Log written: /path/to/stage/transtr_log_20260131_143022.txt
+  Log written: /path/to/logs/transtr_log_20260131_143022.txt
 
 Done. Exiting.
 ```
@@ -133,6 +150,7 @@ input_dir = /path/to/input
 stage_dir = /path/to/stage
 output_dir = /path/to/output
 instructions_dir = /path/to/instructions
+log_dir = /path/to/logs
 
 [instructions]
 instructions_file = summarize_notes.md
@@ -168,6 +186,23 @@ A 2-3 sentence overview.
 | `.tsv` | Tab-separated values |
 
 Files with unsupported extensions in `input_dir` are skipped with a warning.
+
+### Supported Models
+
+| Provider | Model | Type |
+|----------|-------|------|
+| Ollama | `llama:latest` | Local |
+| Ollama | `mistral:latest` | Local |
+| Ollama | `gemma:latest` | Local |
+| Anthropic | `claude-sonnet-4-20250514` | Cloud |
+| Anthropic | `claude-opus-4-0-20250514` | Cloud |
+| Anthropic | `claude-haiku-4-20250514` | Cloud |
+
+Anthropic models require the `ANTHROPIC_API_KEY` environment variable. If not set, Transtr will prompt for it at startup and provide instructions for setting it permanently:
+
+```bash
+export ANTHROPIC_API_KEY="your-key-here"
+```
 
 ## Model Installation
 
@@ -214,8 +249,8 @@ transtr/
 | `main.py` | Application entry point. Bootstraps config, runs system checks, validates input files, processes each file through Ollama, writes output, and generates a summary log. |
 | `config_manager.py` | Manages `./conf/transtr.conf`. Handles creation of the conf directory and file, reading/writing config values, model selection prompts, directory path prompts, and instructions file verification. |
 | `system_checks.py` | Detects the host OS and maps it to the allowed OS list. Validates Python version. Checks whether the selected Ollama model is installed. |
-| `summarizer.py` | Contains the `summarize()` function. Sends content and instructions to the Ollama REST API (`/api/generate`) and returns the generated summary. |
-| `requirements.txt` | Lists Python dependencies (`requests`). |
+| `summarizer.py` | Contains the `summarize()` function. Routes to Ollama REST API (`/api/generate`) or Anthropic Messages API depending on the selected model. Returns the generated summary. |
+| `requirements.txt` | Lists Python dependencies (`requests`, `anthropic`). |
 
 ## Architecture
 
@@ -251,18 +286,21 @@ transtr/
 +--------------------------------------------------------------------+--+
                                   |
                                   v
-                       +-------------------+
-                       |  Ollama Server    |
-                       |  localhost:11434  |
-                       |                   |
-                       |  POST /api/       |
-                       |    generate       |
-                       |                   |
-                       |  { model,         |
-                       |    system,        |
-                       |    prompt,        |
-                       |    stream: false }|
-                       +-------------------+
+                          +-------------------+
+                          |  Ollama Server    |
+                          |  localhost:11434  |
+                          |  POST /api/       |
+                          |    generate       |
+                          +-------------------+
+                                  |
+                    summarize() routes to
+                                  |
+                          +-------------------+
+                          |  Anthropic API    |
+                          |  Messages API     |
+                          |  (cloud, requires |
+                          |  ANTHROPIC_API_KEY)|
+                          +-------------------+
 ```
 
 ### Data Flow
@@ -288,7 +326,7 @@ transtr/
                      |               |
                      v               v
               +------------+  +------------+
-              | output_dir |  | stage_dir  |
+              | output_dir |  | log_dir    |
               | *.md files |  | log file   |
               +------------+  +------------+
 ```
@@ -301,17 +339,37 @@ Bootstrap -> Version   -> Installed -> Setup      -> File Check -> Input      ->
    |            |           |            |              |            |             |             |
    v            v           v            v              v            v             v             v
 create       check       ollama       prompt for    prompt for   check exts   read file     print to
-conf dir     3.10+       list         missing       filename     warn on      send to       console
-& file       exit if     exit with    dirs          verify in    unsupported  Ollama        write log
-             too old     instructions               instr_dir    skip them    write .md     to stage_dir
+conf dir     3.10+       list or      missing       filename     warn on      send to       console
+& file       exit if     API key      dirs incl.    verify in    unsupported  Ollama or     write log
+             too old     check        log_dir       instr_dir    skip them    Anthropic     to log_dir
+                                                                              write .md
 ```
 
 ## Error Handling
 
 - Python < 3.10: application exits with version error
-- Ollama not installed: application exits with install instructions
-- Model not installed: application exits with step-by-step install instructions
+- Ollama not installed: application exits with install instructions (Ollama models only)
+- Model not installed: application exits with step-by-step install instructions (Ollama models only)
+- Missing `ANTHROPIC_API_KEY`: prompts user and provides instructions for setting it (Anthropic models only)
 - Instructions file not found: prompts user with "Provide the processing instructions file and restart application", then exits
 - Unsupported input files: warning printed, files skipped
-- Per-file Ollama errors: logged and skipped, processing continues
+- Per-file processing errors: logged and skipped, processing continues
 - All errors reported in console output and the summary log file
+
+## Recently Added
+
+### Anthropic Claude Model Support
+- Added three Anthropic Claude models as cloud-based alternatives to local Ollama models: `claude-sonnet-4-20250514`, `claude-opus-4-0-20250514`, `claude-haiku-4-20250514`
+- Anthropic models use the official `anthropic` Python SDK via the Messages API
+- API key is read from the `ANTHROPIC_API_KEY` environment variable; Transtr prompts if not set
+- Local model installation checks are skipped for cloud models
+
+### `--configure` Switch
+- Added `--configure` (`-conf`) command-line flag for interactive reconfiguration
+- Walks through every config setting (model, directories, instructions file), showing current values and allowing updates
+- Saves updated config and exits without processing files
+
+### User-Selectable Log Directory
+- Added `log_dir` as a new configurable directory, separate from `stage_dir`
+- Timestamped processing logs are now written to `log_dir` instead of `stage_dir`
+- Prompted on first run alongside other directories
