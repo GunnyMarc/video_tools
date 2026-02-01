@@ -6,7 +6,20 @@ import os
 CONF_DIR_NAME = "conf"
 CONF_FILE_NAME = "transtr.conf"
 
-AVAILABLE_MODELS = ["llama:latest", "mistral:latest", "gemma:latest"]
+AVAILABLE_MODELS = [
+    "llama:latest",
+    "mistral:latest",
+    "gemma:latest",
+    "claude-sonnet-4-20250514",
+    "claude-opus-4-0-20250514",
+    "claude-haiku-4-20250514",
+]
+
+ANTHROPIC_MODELS = {
+    "claude-sonnet-4-20250514",
+    "claude-opus-4-0-20250514",
+    "claude-haiku-4-20250514",
+}
 
 
 def get_conf_paths(base_dir: str) -> tuple[str, str]:
@@ -47,18 +60,50 @@ def save_config(conf_file: str, config: configparser.ConfigParser):
         config.write(f)
 
 
+def is_anthropic_model(model: str) -> bool:
+    """Return True if the model is an Anthropic (Claude) model."""
+    return model in ANTHROPIC_MODELS
+
+
+def get_anthropic_api_key() -> str:
+    """Retrieve the Anthropic API key from the environment, prompting if not set.
+
+    Returns:
+        The API key string.
+    """
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if key:
+        print("  ANTHROPIC_API_KEY detected in environment [OK]")
+        return key
+
+    print("\n  ANTHROPIC_API_KEY environment variable is not set.")
+    print("  You can set it permanently by adding the following to your shell profile:")
+    print('    export ANTHROPIC_API_KEY="your-key-here"')
+    key = input("\n  Enter your Anthropic API key: ").strip()
+    if not key:
+        print("  ERROR: API key cannot be empty.")
+        import sys
+        sys.exit(1)
+
+    os.environ["ANTHROPIC_API_KEY"] = key
+    print("  API key set for this session.")
+    return key
+
+
 def prompt_model_selection() -> str:
     """Prompt user to select a model."""
     print("\nSelect a model:")
     for i, model in enumerate(AVAILABLE_MODELS, 1):
         print(f"  {i}. {model}")
+    num_models = len(AVAILABLE_MODELS)
+    valid_choices = {str(i) for i in range(1, num_models + 1)}
     while True:
-        choice = input("Enter selection (1-3): ").strip()
-        if choice in ("1", "2", "3"):
+        choice = input(f"Enter selection (1-{num_models}): ").strip()
+        if choice in valid_choices:
             selected = AVAILABLE_MODELS[int(choice) - 1]
             print(f"  Selected: {selected}")
             return selected
-        print("  Invalid selection. Please enter 1, 2, or 3.")
+        print(f"  Invalid selection. Please enter 1-{num_models}.")
 
 
 def prompt_directory(label: str) -> str:

@@ -13,6 +13,8 @@ from config_manager import (
     ensure_conf,
     ensure_directory_config,
     ensure_instructions_file,
+    get_anthropic_api_key,
+    is_anthropic_model,
     prompt_model_selection,
     save_config,
 )
@@ -55,8 +57,13 @@ def main():
         config.set("model", "name", model)
         save_config(conf_file, config)
 
-    # 5. Check if model is installed
-    check_model_installed(model)
+    # 5. Check if model is available
+    use_anthropic = is_anthropic_model(model)
+    check_model_installed(model, is_cloud=use_anthropic)
+
+    # 5a. If Anthropic model, ensure API key is available
+    if use_anthropic:
+        get_anthropic_api_key()
 
     # 6. Directory setup
     input_dir = ensure_directory_config(config, conf_file, "input_dir", "input_dir")

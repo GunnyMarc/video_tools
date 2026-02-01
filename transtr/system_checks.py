@@ -85,8 +85,11 @@ def check_python_version():
     print(f"  Python version: {get_python_version()} [OK]")
 
 
-def check_model_installed(model: str):
-    """Check if the selected Ollama model is installed. Exit with instructions if not."""
+def check_model_installed(model: str, is_cloud: bool = False):
+    """Check if the selected model is available. Skips local check for cloud models."""
+    if is_cloud:
+        print(f"  Model '{model}' is a cloud model — skipping local install check [OK]")
+        return
     try:
         result = subprocess.run(
             ["ollama", "list"],
