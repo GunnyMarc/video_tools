@@ -178,4 +178,49 @@ def display_config(config: configparser.ConfigParser):
     print(f"  output_dir       : {config.get('directories', 'output_dir', fallback='(not set)')}")
     print(f"  instructions_dir : {config.get('directories', 'instructions_dir', fallback='(not set)')}")
     print(f"  instructions_file: {config.get('instructions', 'instructions_file', fallback='(not set)')}")
+    print(f"  log_dir          : {config.get('directories', 'log_dir', fallback='(not set)')}")
     print("-----------------------------\n")
+
+
+def reconfigure(conf_file: str, config: configparser.ConfigParser):
+    """Walk through all config settings, letting the user keep or change each one."""
+    print("\n--- Reconfigure Transtr ---")
+    print("  Press Enter to keep current value, or type a new value.\n")
+
+    # Model
+    if not config.has_section("model"):
+        config.add_section("model")
+    current_model = config.get("model", "name", fallback="")
+    print("  Available models:")
+    for i, m in enumerate(AVAILABLE_MODELS, 1):
+        print(f"    {i}. {m}")
+    choice = input(f"  Model [{current_model}]: ").strip()
+    if choice:
+        if choice.isdigit() and 1 <= int(choice) <= len(AVAILABLE_MODELS):
+            config.set("model", "name", AVAILABLE_MODELS[int(choice) - 1])
+        else:
+            print(f"  Invalid selection, keeping: {current_model}")
+
+    # Directories
+    if not config.has_section("directories"):
+        config.add_section("directories")
+    for key in ("input_dir", "stage_dir", "output_dir", "instructions_dir", "log_dir"):
+        current = config.get("directories", key, fallback="")
+        new_val = input(f"  {key} [{current}]: ").strip()
+        if new_val:
+            expanded = os.path.expanduser(new_val)
+            if not os.path.isdir(expanded):
+                os.makedirs(expanded, exist_ok=True)
+                print(f"    Created directory: {expanded}")
+            config.set("directories", key, expanded)
+
+    # Instructions file
+    if not config.has_section("instructions"):
+        config.add_section("instructions")
+    current_file = config.get("instructions", "instructions_file", fallback="")
+    new_val = input(f"  instructions_file [{current_file}]: ").strip()
+    if new_val:
+        config.set("instructions", "instructions_file", new_val)
+
+    save_config(conf_file, config)
+    print("\n  Configuration saved.\n")

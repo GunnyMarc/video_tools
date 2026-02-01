@@ -3,6 +3,7 @@
 Config-driven application that summarizes video transcription files using Ollama.
 """
 
+import argparse
 import os
 import sys
 from datetime import datetime
@@ -16,6 +17,7 @@ from config_manager import (
     get_anthropic_api_key,
     is_anthropic_model,
     prompt_model_selection,
+    reconfigure,
     save_config,
 )
 from summarizer import summarize
@@ -30,11 +32,27 @@ SUPPORTED_EXTENSIONS = {".txt", ".md", ".csv", ".rtf", ".tsv"}
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="Transtr - Video Transcription Summarizer")
+    parser.add_argument("--configure", "-conf", action="store_true",
+                        help="Reconfigure settings in conf/transtr.conf")
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
+
     print("\n[Transtr] Starting up ...\n")
 
     # 1. Config bootstrap
     conf_file, config, is_new = ensure_conf(BASE_DIR)
+
+    # Handle --configure flag
+    if args.configure:
+        reconfigure(conf_file, config)
+        display_config(config)
+        print("Exiting after reconfiguration.")
+        sys.exit(0)
 
     # 2. OS detection
     os_type = detect_os()
@@ -70,6 +88,7 @@ def main():
     stage_dir = ensure_directory_config(config, conf_file, "stage_dir", "stage_dir")
     output_dir = ensure_directory_config(config, conf_file, "output_dir", "output_dir")
     instructions_dir = ensure_directory_config(config, conf_file, "instructions_dir", "instructions_dir")
+    log_dir = ensure_directory_config(config, conf_file, "log_dir", "log_dir")
 
     # 7. Instructions file check
     instructions_path = ensure_instructions_file(config, conf_file, instructions_dir)
@@ -155,7 +174,7 @@ def main():
     # Write log file
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     log_filename = f"transtr_log_{timestamp}.txt"
-    log_path = os.path.join(stage_dir, log_filename)
+    log_path = os.path.join(log_dir, log_filename)
     with open(log_path, "w", encoding="utf-8") as f:
         f.write(f"Transtr Processing Log - {datetime.now().isoformat()}\n")
         f.write(f"Model: {model}\n")
