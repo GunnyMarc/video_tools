@@ -4,3 +4,5 @@
 *.tar.gz
 .claude/
 __pycache__/
+videotr/conf/videotr.conf
+transtr/conf/transtr.conf

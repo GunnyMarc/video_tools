@@ -296,8 +296,15 @@ def initialize_config(cli_model: Optional[str] = None,
             for key in ["input_dir", "stage_dir", "output_dir", "logs_dir"]:
                 d = config.get("Directories", key, fallback=None)
                 if d and not os.path.exists(d):
-                    os.makedirs(d, exist_ok=True)
-                    print(f"  Created missing directory: {d}")
+                    try:
+                        os.makedirs(d, exist_ok=True)
+                        print(f"  Created missing directory: {d}")
+                    except OSError:
+                        print(f"  Cannot create directory: {d}")
+                        print("  Directory paths may be from another system. Re-prompting...")
+                        config = prompt_directories(config)
+                        save_config(config)
+                        break
 
     # Prompt for anything still missing
     if not config.has_section("Directories") or not config.get("Directories", "input_dir", fallback=None):
