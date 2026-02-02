@@ -1,6 +1,6 @@
 # Video Transcriber
 
-A Python tool to transcribe video files (.mov, .mpeg, .mkv) and output the transcript to markdown format.
+A Python tool to transcribe video files and output the transcript to markdown format using OpenAI Whisper and FFmpeg.
 
 ## Features
 
@@ -8,8 +8,11 @@ A Python tool to transcribe video files (.mov, .mpeg, .mkv) and output the trans
 - **Accurate Transcription**: Uses OpenAI Whisper for state-of-the-art speech recognition
 - **Multiple Output Styles**: Simple, timestamped, detailed, or SRT-style markdown
 - **Batch Processing**: Transcribe multiple videos at once
-- **Language Detection**: Automatically detects spoken language
+- **Language Detection**: Automatically detects spoken language or accepts a language code
 - **GPU Acceleration**: CUDA support for faster transcription
+- **Persistent Configuration**: INI-based config file (`videotr.conf`) with interactive setup on first run
+- **Interactive Config Editor**: Reconfigure settings at any time with `--configure`
+- **Cache Cleanup**: Remove `__pycache__` directories with `--clear-cache`
 
 ## Prerequisites
 
@@ -25,18 +28,24 @@ A Python tool to transcribe video files (.mov, .mpeg, .mkv) and output the trans
    # Ubuntu/Debian
    sudo apt update && sudo apt install ffmpeg
 
+   # Fedora/RHEL
+   sudo dnf install ffmpeg
+
+   # Arch Linux
+   sudo pacman -S ffmpeg
+
    # Windows (using Chocolatey)
    choco install ffmpeg
    ```
 
-3. **CUDA** (optional) - For GPU acceleration
+3. **CUDA** (optional) - For GPU acceleration with NVIDIA GPUs
 
 ## Installation
 
 1. Clone or navigate to the repository:
 
    ```bash
-   cd video_transcriber
+   cd videotr
    ```
 
 2. Create a virtual environment (recommended):
@@ -62,53 +71,97 @@ A Python tool to transcribe video files (.mov, .mpeg, .mkv) and output the trans
 
 ## Usage
 
-### Command Line Interface
+### Interactive Mode (Default)
 
-#### Transcribe a Single Video
+Running `python main.py` launches an interactive session that walks through configuration on first run, then prompts for transcription mode (single or batch), source files, and processing options.
 
 ```bash
-# Basic usage
-python main.py transcribe video.mov
+# Interactive mode with defaults from videotr.conf
+python main.py
 
-# Specify output file
-python main.py transcribe video.mkv -o transcript.md
+# Override model and device via flags
+python main.py --model medium --device cuda
 
-# Use a larger model for better accuracy
-python main.py transcribe video.mpeg --model medium
+# Override language and style
+python main.py -l en --style detailed
 
-# Use detailed markdown style
-python main.py transcribe video.mov --style detailed
+# Keep extracted audio files
+python main.py --keep-audio
 
-# Specify language
-python main.py transcribe video.mkv --language en
-
-# Enable GPU acceleration (CUDA)
-python main.py transcribe video.mov --device cuda
-
-# Force CPU (useful if GPU has issues)
-python main.py transcribe video.mov --device cpu
+# Suppress progress output
+python main.py -q
 ```
 
-#### Batch Processing
+### CLI Flags and Switches
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--model MODEL` | `-m` | Whisper model to use. Overrides `videotr.conf`. Choices: `tiny`, `base`, `small`, `medium`, `large`, `large-v2`, `large-v3` |
+| `--device DEVICE` | | Processing device. Choices: `cuda`, `cpu`. Overrides `videotr.conf`. |
+| `--language CODE` | `-l` | Language code (e.g., `en`, `es`, `fr`). Overrides `videotr.conf`. |
+| `--style STYLE` | `-s` | Markdown formatting style. Choices: `simple`, `timestamped` (default), `detailed`, `srt_style`. |
+| `--keep-audio` | | Retain the extracted WAV audio file after transcription. |
+| `--no-metadata` | | Exclude metadata header from the markdown output. |
+| `--quiet` | `-q` | Suppress the banner, progress bar, and summary output. Prints only the output file path. |
+| `--configure` | | Open the interactive config editor to review and update `videotr.conf`, then exit. |
+| `--clear-cache` | | Remove all `__pycache__` directories recursively and exit. |
+| `--version` | | Show the version and exit. |
+| `--help` | | Show help message and exit. |
+
+### Subcommands
+
+Subcommands are available for quick lookups without entering interactive mode:
 
 ```bash
-# Transcribe multiple videos
-python main.py batch video1.mov video2.mpeg video3.mkv
-
-# Specify output directory
-python main.py batch *.mov --output-dir ./transcripts
-```
-
-#### Get Video Information
-
-```bash
+# Display video metadata (duration, codec, channels, sample rate)
 python main.py info video.mov
+
+# List available Whisper models with specs
+python main.py models
+
+# List supported video formats
+python main.py formats
 ```
 
-#### List Available Models
+### Configuration
+
+On first run, videotr creates `conf/videotr.conf` and prompts for:
+
+- **Input directory** — where source video files are located
+- **Stage directory** — temporary files during processing
+- **Output directory** — where transcripts are saved
+- **Logs directory** — processing logs
+- **Whisper model** — default model for transcription
+- **Language** — default language or `auto` for detection
+- **Device** — `auto`, `cuda`, or `cpu`
+- **Source location** — working directory for file lookups
+
+CLI flags override config file values for the current run without modifying the config file.
+
+```ini
+[Model]
+model = base
+
+[Directories]
+input_dir = /path/to/videos
+stage_dir = /path/to/temp
+output_dir = /path/to/transcripts
+logs_dir = /path/to/logs
+
+[Language]
+language = auto
+
+[Processing]
+device = auto
+
+[Location]
+source = /path/to/working/dir
+```
+
+To reconfigure at any time:
 
 ```bash
-python main.py models
+python main.py --configure
 ```
 
 ### Python API
@@ -156,20 +209,37 @@ formatter.save(markdown, "transcript.md")
 
 ## Whisper Models
 
-| Model     | Parameters | Speed    | Accuracy | VRAM Required |
-|-----------|------------|----------|----------|---------------|
-| tiny      | 39M        | Fastest  | Lower    | ~1 GB         |
-| base      | 74M        | Fast     | Good     | ~1 GB         |
-| small     | 244M       | Medium   | Better   | ~2 GB         |
-| medium    | 769M       | Slower   | High     | ~5 GB         |
-| large     | 1550M      | Slowest  | Highest  | ~10 GB        |
-| large-v2  | 1550M      | Slowest  | Highest  | ~10 GB        |
-| large-v3  | 1550M      | Slowest  | Highest  | ~10 GB        |
+| Model | Parameters | Speed | Accuracy | VRAM Required |
+|-------|-----------|-------|----------|---------------|
+| tiny | 39M | Fastest | Lower | ~1 GB |
+| base | 74M | Fast | Good | ~1 GB |
+| small | 244M | Medium | Better | ~2 GB |
+| medium | 769M | Slower | High | ~5 GB |
+| large | 1550M | Slowest | Highest | ~10 GB |
+| large-v2 | 1550M | Slowest | Highest | ~10 GB |
+| large-v3 | 1550M | Slowest | Highest | ~10 GB |
 
-**Recommendations:**
-- Use `base` for quick transcriptions
-- Use `small` or `medium` for better accuracy
-- Use `large-v3` for production quality (requires GPU)
+### Model Descriptions
+
+**tiny** is the smallest and fastest Whisper model at 39 million parameters. It is suited for quick drafts or real-time previews where speed matters more than precision. Expect noticeable word errors, missed phrases, and weaker performance on accented or low-quality audio compared to larger models.
+
+**base** doubles the parameter count to 74 million and delivers a meaningful jump in accuracy while remaining fast enough for everyday use. It handles clear speech well and is the default model in videotr, making it a practical starting point for most transcription tasks before deciding whether a larger model is needed.
+
+**small** scales to 244 million parameters and noticeably reduces word error rates across a wider range of accents, background noise levels, and speaking speeds. It strikes a middle ground between quality and resource usage, running comfortably on most modern hardware without a dedicated GPU.
+
+**medium** reaches 769 million parameters and produces high-accuracy transcripts that approach the quality ceiling of the Whisper family. It handles multilingual content, technical vocabulary, and overlapping speakers better than the smaller models, though it requires roughly 5 GB of VRAM and runs considerably slower on CPU.
+
+**large** is the original full-size Whisper model at 1.55 billion parameters. It was the first model to reach Whisper's top-tier accuracy and remains a reliable choice when maximum quality is needed. It requires approximately 10 GB of VRAM, making a dedicated GPU strongly recommended.
+
+**large-v2** shares the same 1.55 billion parameter architecture as large but was trained on additional data and with improved training procedures. It reduces hallucinations, improves timestamp accuracy, and performs better on long-form audio and less common languages compared to the original large model.
+
+**large-v3** is the latest iteration of the full-size model. It incorporates further training refinements, better handling of punctuation and capitalization, and improved robustness to background music and environmental noise. For production-quality transcription where accuracy is the priority, large-v3 is the recommended choice.
+
+### Recommendations
+
+- Use `base` for quick transcriptions and everyday use
+- Use `small` or `medium` for better accuracy on varied audio
+- Use `large-v3` for production quality (GPU strongly recommended)
 
 ## Markdown Output Styles
 
@@ -183,10 +253,10 @@ Plain text without timestamps.
 ```
 
 ### Detailed
-Includes metadata table, segment information, and statistics.
+Includes metadata table, segment information with duration, and statistics.
 
 ### SRT Style
-Subtitle format embedded in markdown code block.
+Subtitle format embedded in a markdown code block.
 
 ## Output Example
 
@@ -211,41 +281,35 @@ Subtitle format embedded in markdown code block.
 ## Project Structure
 
 ```
-video_transcriber/
+videotr/
 ├── main.py              # Entry point
 ├── requirements.txt     # Dependencies
-├── setup.py            # Package configuration
-├── README.md           # This file
+├── setup.py             # Package configuration
+├── README.md            # This file
 ├── src/
-│   ├── __init__.py     # Package exports
-│   ├── extractor.py    # Audio extraction (FFmpeg)
-│   ├── transcriber.py  # Speech-to-text (Whisper)
-│   ├── formatter.py    # Markdown formatting
-│   ├── pipeline.py     # Full workflow orchestration
-│   └── cli.py          # Command-line interface
-├── output/             # Default output directory
-└── tests/              # Test files
+│   ├── __init__.py      # Package exports
+│   ├── cli.py           # Command-line interface (Click)
+│   ├── config.py        # Configuration management
+│   ├── extractor.py     # Audio extraction (FFmpeg)
+│   ├── transcriber.py   # Speech-to-text (Whisper)
+│   ├── formatter.py     # Markdown formatting
+│   └── pipeline.py      # Full workflow orchestration
+├── conf/                # Runtime config (gitignored)
+│   └── videotr.conf     # Generated on first run
+├── tests/               # Unit tests
+├── examples/            # Usage examples
+└── output/              # Default output directory
 ```
 
 ## Device Selection (CPU/GPU)
 
 The transcriber supports both CPU and GPU (CUDA) processing:
 
-| Option | Command | Description |
-|--------|---------|-------------|
+| Option | Flag | Description |
+|--------|------|-------------|
 | Auto-detect | *(no flag)* | Automatically uses CUDA if available, otherwise CPU |
 | Force GPU | `--device cuda` | Explicitly use NVIDIA GPU with CUDA |
 | Force CPU | `--device cpu` | Explicitly use CPU only |
-
-### Enable GPU Acceleration
-
-```bash
-# Single video
-python main.py transcribe video.mov --device cuda
-
-# Batch processing
-python main.py batch *.mov --device cuda --model large-v3
-```
 
 ### GPU Requirements
 
@@ -266,7 +330,7 @@ ffmpeg -version
 ### CUDA Out of Memory
 Use a smaller model or force CPU:
 ```bash
-python main.py transcribe video.mov --device cpu --model small
+python main.py --model small --device cpu
 ```
 
 ### Slow Transcription
