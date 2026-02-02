@@ -10,12 +10,18 @@ from datetime import datetime
 from pathlib import Path
 
 from config_manager import (
+    AVAILABLE_MODELS,
     display_config,
     ensure_conf,
     ensure_directory_config,
     ensure_instructions_file,
     get_anthropic_api_key,
+    get_google_api_key,
+    get_openai_api_key,
     is_anthropic_model,
+    is_cloud_model,
+    is_google_model,
+    is_openai_model,
     prompt_model_selection,
     reconfigure,
     save_config,
@@ -70,18 +76,24 @@ def main():
     if not config.has_section("model"):
         config.add_section("model")
     model = config.get("model", "name", fallback="").strip()
-    if not model or is_new:
+    if not model or is_new or model not in AVAILABLE_MODELS:
+        if model and model not in AVAILABLE_MODELS:
+            print(f"  Model '{model}' is not in the supported model list.")
         model = prompt_model_selection()
         config.set("model", "name", model)
         save_config(conf_file, config)
 
     # 5. Check if model is available
-    use_anthropic = is_anthropic_model(model)
-    check_model_installed(model, is_cloud=use_anthropic)
+    cloud = is_cloud_model(model)
+    check_model_installed(model, is_cloud=cloud)
 
-    # 5a. If Anthropic model, ensure API key is available
-    if use_anthropic:
+    # 5a. If cloud/commercial model, ensure the appropriate API key is available
+    if is_anthropic_model(model):
         get_anthropic_api_key()
+    elif is_openai_model(model):
+        get_openai_api_key()
+    elif is_google_model(model):
+        get_google_api_key()
 
     # 6. Directory setup
     input_dir = ensure_directory_config(config, conf_file, "input_dir", "input_dir")

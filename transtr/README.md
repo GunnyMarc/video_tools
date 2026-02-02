@@ -1,13 +1,13 @@
 # Transtr
 
-**Video Transcription Summarizer** — a config-driven CLI application that summarizes video transcription files using LLMs via [Ollama](https://ollama.com) (local) or [Anthropic Claude](https://www.anthropic.com) (cloud). Transtr reads input files from a configured directory, applies summarization instructions through a selected model, and writes markdown summaries to an output directory.
+**Video Transcription Summarizer** — a config-driven CLI application that summarizes video transcription files using LLMs via [Ollama](https://ollama.com) (local), [Anthropic Claude](https://www.anthropic.com), [OpenAI](https://openai.com), or [Google Gemini](https://ai.google.dev) (cloud). Transtr reads input files from a configured directory, applies summarization instructions through a selected model, and writes markdown summaries to an output directory.
 
 ## Features
 
-- **Dual LLM Backend**: Local Ollama models and cloud-based Anthropic Claude models
+- **Multi-Provider LLM Backend**: Local Ollama models and cloud-based Anthropic Claude, OpenAI, and Google Gemini models
 - **Config-File Driven**: Persistent `./conf/transtr.conf` — no repeated prompts on subsequent runs
 - **Automatic OS Detection**: Identifies macOS, Ubuntu, RHEL, SuSe Linux, Rocky Linux, and Windows Server
-- **Model Verification**: Checks that Ollama models are installed or that the Anthropic API key is set before processing
+- **Model Verification**: Checks that Ollama models are installed or that the required API key is set before processing
 - **User-Configurable Instructions**: Markdown instructions file serves as the LLM system prompt
 - **Multi-Format Input**: Supports `.txt`, `.md`, `.csv`, `.rtf`, `.tsv`
 - **Batch Processing**: Processes all supported files in the input directory with per-file error handling
@@ -20,6 +20,8 @@
 - **Ollama** installed and running locally (for Ollama models only)
   - At least one Ollama model pulled (see [Model Installation](#model-installation))
 - **ANTHROPIC_API_KEY** environment variable set (for Anthropic Claude models only)
+- **OPENAI_API_KEY** environment variable set (for OpenAI models only)
+- **GOOGLE_API_KEY** environment variable set (for Google Gemini models only)
 
 ### Supported Operating Systems
 
@@ -46,19 +48,22 @@ source venv/bin/activate    # macOS / Linux
 pip install -r requirements.txt
 ```
 
-### Anthropic Setup
+### API Key Setup (Commercial Models)
 
-For cloud-based Claude models, set the API key in your environment:
+Commercial/cloud models require an API key set in the environment. Transtr will prompt for the key at startup if it is not set, and configure it for the current session.
 
 ```bash
-# Set for current session
+# Anthropic Claude models
 export ANTHROPIC_API_KEY="your-key-here"
 
-# Set permanently (add to ~/.bashrc, ~/.zshrc, or equivalent)
-echo 'export ANTHROPIC_API_KEY="your-key-here"' >> ~/.zshrc
+# OpenAI models
+export OPENAI_API_KEY="your-key-here"
+
+# Google Gemini models
+export GOOGLE_API_KEY="your-key-here"
 ```
 
-If the key is not set when running with an Anthropic model, Transtr will prompt for it and set it for the current session.
+To set permanently, add the appropriate `export` line to your shell profile (`~/.bashrc`, `~/.zshrc`, or equivalent).
 
 ## Usage
 
@@ -83,8 +88,8 @@ python main.py --configure
 2. **`--configure` check** — if flag is set, enter interactive reconfiguration mode and exit
 3. **OS detection** — identify host OS and store in config
 4. **Python version check** — verify 3.10+, exit if too old
-5. **Model selection** — if no model in config, prompt user to select from available Ollama and Anthropic models
-6. **Model verification** — check Ollama installation via `ollama list` (local models) or validate `ANTHROPIC_API_KEY` (cloud models); exit with instructions if missing
+5. **Model selection** — if no model in config or the configured model is not in the supported list, prompt user to select from available models
+6. **Model verification** — check Ollama installation via `ollama list` (local models) or validate the required API key (cloud models); exit with instructions if missing
 7. **Directory setup** — check config for `input_dir`, `stage_dir`, `output_dir`, `instructions_dir`, `log_dir`; prompt for any missing paths, create directories as needed
 8. **Instructions file check** — verify the instructions file exists in `instructions_dir` with read permissions; exit if not found
 9. **Display config** — print model, OS, Python version, all directories, and instructions file
@@ -148,14 +153,29 @@ Done. Exiting.
 
 ## Supported Models
 
-| Provider | Model | Type |
-|----------|-------|------|
-| Ollama | `llama:latest` | Local |
-| Ollama | `mistral:latest` | Local |
-| Ollama | `gemma:latest` | Local |
-| Anthropic | `claude-sonnet-4-20250514` | Cloud |
-| Anthropic | `claude-opus-4-0-20250514` | Cloud |
-| Anthropic | `claude-haiku-4-20250514` | Cloud |
+### Open-Source / Local (Ollama)
+
+| Model ID | Display Name | Type |
+|----------|-------------|------|
+| `llama:latest` | llama:latest | Local |
+| `mistral:7b` | Mistral 7B | Local |
+| `mixtral:8x7b` | Mixtral 8x7B | Local |
+| `mixtral:8x22b` | Mixtral 8x22B | Local |
+| `qwen2.5:latest` | Qwen 2.5 | Local |
+| `gemma2:latest` | Gemma 2 | Local |
+| `gemma3:latest` | Gemma 3 | Local |
+
+### Commercial / Cloud (Commercial/$$$)
+
+| Model ID | Display Name | Provider | Required Environment Variable |
+|----------|-------------|----------|-------------------------------|
+| `claude-sonnet-4-20250514` | Claude Sonnet 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
+| `claude-opus-4-0-20250514` | Claude Opus 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
+| `claude-haiku-4-20250514` | Claude Haiku 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
+| `gpt-4o` | OpenAI GPT-4o (Commercial/$$$) | OpenAI | `OPENAI_API_KEY` |
+| `gpt-4o-mini` | OpenAI GPT-4o-mini (Commercial/$$$) | OpenAI | `OPENAI_API_KEY` |
+| `gemini-1.5-flash` | Google Gemini 1.5 Flash (Commercial/$$$) | Google | `GOOGLE_API_KEY` |
+| `gemini-1.5-pro` | Google Gemini 1.5 Pro (Commercial/$$$) | Google | `GOOGLE_API_KEY` |
 
 ### Model Descriptions
 
@@ -163,17 +183,37 @@ Done. Exiting.
 
 **llama:latest** is Meta's LLaMA model served locally through Ollama. It provides strong general-purpose language understanding and generation with no data leaving your machine. As a local model it requires sufficient RAM and CPU (or GPU) resources on the host, but avoids any API costs or network latency. It is a solid default choice for summarization tasks where privacy and offline capability are priorities.
 
-**mistral:latest** is Mistral AI's open-weight model, known for punching above its weight class in reasoning and instruction-following benchmarks relative to its parameter count. It tends to produce concise, well-structured output and handles technical content effectively. Like llama, it runs entirely on the local machine through Ollama with no external API calls.
+**Mistral 7B** (`mistral:7b`) is Mistral AI's 7-billion parameter open-weight model, known for punching above its weight class in reasoning and instruction-following benchmarks relative to its parameter count. It tends to produce concise, well-structured output and handles technical content effectively. It runs entirely on the local machine through Ollama with no external API calls.
 
-**gemma:latest** is Google's lightweight open model designed for efficient local inference. It excels at shorter-form generation tasks and produces clean, readable summaries. Its smaller resource footprint compared to llama and mistral makes it a good option for machines with limited RAM or when processing large batches where speed matters more than maximum depth.
+**Mixtral 8x7B** (`mixtral:8x7b`) is Mistral AI's mixture-of-experts model combining eight 7B parameter experts. It achieves performance competitive with much larger dense models while remaining efficient at inference time. It handles complex multi-topic transcripts well and produces detailed, well-organized summaries. Requires more RAM than Mistral 7B.
 
-#### Anthropic Models (Cloud)
+**Mixtral 8x22B** (`mixtral:8x22b`) is Mistral AI's largest open mixture-of-experts model, combining eight 22B parameter experts. It delivers the highest quality output among the Mistral family of models, with strong reasoning and nuanced summarization capabilities. It requires substantial RAM and GPU resources for local inference.
 
-**claude-sonnet-4-20250514** is Anthropic's balanced cloud model, offering strong reasoning and writing quality at moderate cost and latency. It handles long transcripts well, follows complex instructions reliably, and produces well-organized summaries. Sonnet is the recommended starting point for cloud-based summarization when cost and quality both matter.
+**Qwen 2.5** (`qwen2.5:latest`) is Alibaba's open-weight model from the Qwen family. It provides strong multilingual support and solid performance on summarization and instruction-following tasks. It is a good choice when working with transcripts that contain multilingual content or technical terminology across languages.
 
-**claude-opus-4-0-20250514** is Anthropic's most capable model, delivering the highest quality output across reasoning, nuance, and instruction adherence. It excels at complex summarization tasks that require understanding subtle context, technical terminology, or multi-layered content. It is slower and more expensive per token than Sonnet, making it best suited for high-value content where output quality is the top priority.
+**Gemma 2** (`gemma2:latest`) is Google's second-generation lightweight open model designed for efficient local inference. It excels at shorter-form generation tasks and produces clean, readable summaries. Its smaller resource footprint makes it a good option for machines with limited RAM or when processing large batches where speed matters more than maximum depth.
 
-**claude-haiku-4-20250514** is Anthropic's fastest and most cost-effective cloud model. It provides good summarization quality at significantly lower latency and cost compared to Sonnet and Opus. It is well-suited for high-volume batch processing or situations where turnaround speed matters more than capturing every nuance in the source material.
+**Gemma 3** (`gemma3:latest`) is Google's third-generation open model, offering improved reasoning and instruction adherence over Gemma 2. It provides stronger performance on complex summarization tasks while maintaining efficient local inference characteristics.
+
+#### Anthropic Models (Commercial/$$$)
+
+**claude-sonnet-4-20250514** is Anthropic's balanced cloud model, offering strong reasoning and writing quality at moderate cost and latency. It handles long transcripts well, follows complex instructions reliably, and produces well-organized summaries. Sonnet is the recommended starting point for cloud-based summarization when cost and quality both matter. Requires `ANTHROPIC_API_KEY`.
+
+**claude-opus-4-0-20250514** is Anthropic's most capable model, delivering the highest quality output across reasoning, nuance, and instruction adherence. It excels at complex summarization tasks that require understanding subtle context, technical terminology, or multi-layered content. It is slower and more expensive per token than Sonnet, making it best suited for high-value content where output quality is the top priority. Requires `ANTHROPIC_API_KEY`.
+
+**claude-haiku-4-20250514** is Anthropic's fastest and most cost-effective cloud model. It provides good summarization quality at significantly lower latency and cost compared to Sonnet and Opus. It is well-suited for high-volume batch processing or situations where turnaround speed matters more than capturing every nuance in the source material. Requires `ANTHROPIC_API_KEY`.
+
+#### OpenAI Models (Commercial/$$$)
+
+**OpenAI GPT-4o** (`gpt-4o`) is OpenAI's flagship multimodal model, offering strong reasoning, instruction following, and high-quality text generation. It handles long transcripts effectively and produces well-structured summaries. Requires `OPENAI_API_KEY`.
+
+**OpenAI GPT-4o-mini** (`gpt-4o-mini`) is OpenAI's smaller, faster, and more cost-effective variant of GPT-4o. It provides good summarization quality at lower cost and latency, making it suitable for high-volume batch processing. Requires `OPENAI_API_KEY`.
+
+#### Google Gemini Models (Commercial/$$$)
+
+**Google Gemini 1.5 Flash** (`gemini-1.5-flash`) is Google's fast and cost-efficient model with a large context window. It handles very long transcripts well and produces summaries quickly. It is a good choice for batch processing large volumes of transcription files. Requires `GOOGLE_API_KEY`.
+
+**Google Gemini 1.5 Pro** (`gemini-1.5-pro`) is Google's most capable Gemini model, offering strong reasoning, long-context understanding, and high-quality output. It excels at complex summarization tasks with lengthy or multi-topic transcripts. Requires `GOOGLE_API_KEY`.
 
 ### LLM Routing
 
@@ -181,6 +221,8 @@ Transtr automatically routes requests based on the selected model:
 
 - **Ollama path**: POST to `http://localhost:11434/api/generate` with `{model, system, prompt, stream: false}` and a 600-second timeout. The instructions file content is sent as the `system` field and the input file content as the `prompt`.
 - **Anthropic path**: Uses the `anthropic` Python SDK to call `messages.create()` with `max_tokens=4096`. The instructions file content is sent as the `system` parameter and the input file content as a `user` message. Requires `ANTHROPIC_API_KEY` in the environment.
+- **OpenAI path**: Uses the `openai` Python SDK to call `chat.completions.create()` with `max_tokens=4096`. The instructions file content is sent as the `system` message and the input file content as the `user` message. Requires `OPENAI_API_KEY` in the environment.
+- **Google path**: Uses the `google-generativeai` Python SDK to call `GenerativeModel.generate_content()`. The instructions file content is sent as the `system_instruction` and the input file content as the prompt. Requires `GOOGLE_API_KEY` in the environment.
 
 ## Configuration File
 
@@ -274,8 +316,12 @@ If the selected Ollama model is not installed, Transtr will exit and print these
 
 3. Pull the desired model:
      ollama pull llama:latest
-     ollama pull mistral:latest
-     ollama pull gemma:latest
+     ollama pull mistral:7b
+     ollama pull mixtral:8x7b
+     ollama pull mixtral:8x22b
+     ollama pull qwen2.5:latest
+     ollama pull gemma2:latest
+     ollama pull gemma3:latest
 
 4. Verify the model is available:
      ollama list
@@ -284,15 +330,22 @@ If the selected Ollama model is not installed, Transtr will exit and print these
      python main.py
 ```
 
-### Anthropic Models
+### Commercial / Cloud Models
 
-Anthropic models are cloud-based and require no local installation. Set the API key:
+Commercial models are cloud-based and require no local installation. Set the appropriate API key for your selected provider:
 
 ```bash
+# Anthropic Claude models
 export ANTHROPIC_API_KEY="your-key-here"
+
+# OpenAI models
+export OPENAI_API_KEY="your-key-here"
+
+# Google Gemini models
+export GOOGLE_API_KEY="your-key-here"
 ```
 
-If the key is not set, Transtr will prompt for it at startup and provide instructions for permanent configuration.
+If the required key is not set, Transtr will prompt for it at startup and provide instructions for permanent configuration.
 
 ## Project Structure
 
@@ -301,8 +354,8 @@ transtr/
 ├── main.py              # Entry point - startup checks, orchestration, processing
 ├── config_manager.py    # Config file read/write, directory setup, model prompts
 ├── system_checks.py     # OS detection, Python version, model verification
-├── summarizer.py        # LLM API client - routes to Ollama or Anthropic
-├── requirements.txt     # Python dependencies (requests, anthropic)
+├── summarizer.py        # LLM API client - routes to Ollama, Anthropic, OpenAI, or Google
+├── requirements.txt     # Python dependencies (requests, anthropic, openai, google-generativeai)
 ├── README.md            # This file
 └── conf/
     └── transtr.conf     # Application configuration (created at runtime)
@@ -313,10 +366,10 @@ transtr/
 | File | Purpose |
 |------|---------|
 | `main.py` | Application entry point. Parses CLI args, bootstraps config, runs system checks, validates input files, processes each file through the selected LLM, writes output, and generates a summary log. |
-| `config_manager.py` | Manages `./conf/transtr.conf`. Handles creation of the conf directory and file, reading/writing config values, model selection prompts (Ollama and Anthropic), directory path prompts, instructions file verification, Anthropic API key retrieval, and interactive reconfiguration. |
+| `config_manager.py` | Manages `./conf/transtr.conf`. Handles creation of the conf directory and file, reading/writing config values, model selection prompts (Ollama, Anthropic, OpenAI, and Google), directory path prompts, instructions file verification, API key retrieval for all commercial providers, and interactive reconfiguration. |
 | `system_checks.py` | Detects the host OS and maps it to the allowed OS list. Validates Python version (3.10+). Checks whether the selected Ollama model is installed via `ollama list`. Skips local checks for cloud models. |
-| `summarizer.py` | Contains the `summarize()` function. Routes to Ollama REST API (`/api/generate`) or Anthropic Messages API (`messages.create`) depending on the selected model. Returns the generated summary as a string. |
-| `requirements.txt` | Lists Python dependencies: `requests` (Ollama HTTP client) and `anthropic` (Claude SDK). |
+| `summarizer.py` | Contains the `summarize()` function. Routes to Ollama REST API (`/api/generate`), Anthropic Messages API, OpenAI Chat Completions API, or Google Generative AI API depending on the selected model. Returns the generated summary as a string. |
+| `requirements.txt` | Lists Python dependencies: `requests` (Ollama HTTP client), `anthropic` (Claude SDK), `openai` (OpenAI SDK), and `google-generativeai` (Google Gemini SDK). |
 
 ## Architecture
 
@@ -352,15 +405,17 @@ transtr/
 |                                 |                                     |
 +--------------------------------------------------------------------+--+
                                   |
-                        +---------+---------+
-                        |                   |
-                        v                   v
-                +-------------------+ +-------------------+
-                |  Ollama Server    | |  Anthropic API    |
-                |  localhost:11434  | |  Messages API     |
-                |  POST /api/      | |  (cloud, requires |
-                |    generate      | |  ANTHROPIC_API_KEY)|
-                +-------------------+ +-------------------+
+                 +----------+----------+----------+
+                 |          |          |          |
+                 v          v          v          v
+          +-----------+ +---------+ +--------+ +----------+
+          | Ollama    | | Anthropic| | OpenAI | | Google   |
+          | Server    | | API     | | API    | | Gemini   |
+          | localhost | | (needs  | | (needs | | API      |
+          | :11434    | | ANTHROPIC| | OPENAI | | (needs   |
+          | POST /api | | _API_KEY)| | _API   | | GOOGLE   |
+          | /generate | |         | | _KEY)  | | _API_KEY)|
+          +-----------+ +---------+ +--------+ +----------+
 ```
 
 ### Data Flow
@@ -400,8 +455,10 @@ Bootstrap -> Version   -> Installed -> Setup      -> File Check -> Input      ->
    v            v           v            v              v            v             v             v
 create       check       ollama       prompt for    prompt for   check exts   read file     print to
 conf dir     3.10+       list or      missing       filename     warn on      send to       console
-& file       exit if     API key      dirs incl.    verify in    unsupported  Ollama or     write log
-             too old     check        log_dir       instr_dir    skip them    Anthropic     to log_dir
+& file       exit if     API key      dirs incl.    verify in    unsupported  Ollama,       write log
+             too old     check        log_dir       instr_dir    skip them    Anthropic,    to log_dir
+                                                                              OpenAI, or
+                                                                              Google
                                                                               write .md
 ```
 
@@ -413,7 +470,10 @@ conf dir     3.10+       list or      missing       filename     warn on      se
 | Ollama not installed | Exit with install instructions (Ollama models only) |
 | Ollama model not pulled | Exit with step-by-step install instructions (Ollama models only) |
 | `ANTHROPIC_API_KEY` not set | Prompt for key, provide permanent setup instructions (Anthropic models only) |
+| `OPENAI_API_KEY` not set | Prompt for key, provide permanent setup instructions (OpenAI models only) |
+| `GOOGLE_API_KEY` not set | Prompt for key, provide permanent setup instructions (Google Gemini models only) |
 | Empty API key entered | Exit with error |
+| Configured model not in supported list | Prompt user to select a new model from the supported list |
 | Unsupported OS on Linux | Exit with list of supported distributions |
 | Instructions file not found | Prompt user, exit if still not found |
 | Unsupported input file extension | Warning printed, file skipped |

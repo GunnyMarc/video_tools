@@ -7,19 +7,61 @@ CONF_DIR_NAME = "conf"
 CONF_FILE_NAME = "transtr.conf"
 
 AVAILABLE_MODELS = [
+    # Open-Source / Ollama (local)
     "llama:latest",
-    "mistral:latest",
-    "gemma:latest",
+    "mistral:7b",
+    "mixtral:8x7b",
+    "mixtral:8x22b",
+    "qwen2.5:latest",
+    "gemma2:latest",
+    "gemma3:latest",
+    # Anthropic (Commercial/$$$) — requires ANTHROPIC_API_KEY
     "claude-sonnet-4-20250514",
     "claude-opus-4-0-20250514",
     "claude-haiku-4-20250514",
+    # OpenAI (Commercial/$$$) — requires OPENAI_API_KEY
+    "gpt-4o",
+    "gpt-4o-mini",
+    # Google (Commercial/$$$) — requires GOOGLE_API_KEY
+    "gemini-1.5-flash",
+    "gemini-1.5-pro",
 ]
+
+# Display labels for the model selection menu
+MODEL_DISPLAY_LABELS = {
+    "llama:latest": "llama:latest",
+    "mistral:7b": "Mistral 7B",
+    "mixtral:8x7b": "Mixtral 8x7B",
+    "mixtral:8x22b": "Mixtral 8x22B",
+    "qwen2.5:latest": "Qwen 2.5",
+    "gemma2:latest": "Gemma 2",
+    "gemma3:latest": "Gemma 3",
+    "claude-sonnet-4-20250514": "Claude Sonnet 4 (Commercial/$$$)",
+    "claude-opus-4-0-20250514": "Claude Opus 4 (Commercial/$$$)",
+    "claude-haiku-4-20250514": "Claude Haiku 4 (Commercial/$$$)",
+    "gpt-4o": "OpenAI GPT-4o (Commercial/$$$)",
+    "gpt-4o-mini": "OpenAI GPT-4o-mini (Commercial/$$$)",
+    "gemini-1.5-flash": "Google Gemini 1.5 Flash (Commercial/$$$)",
+    "gemini-1.5-pro": "Google Gemini 1.5 Pro (Commercial/$$$)",
+}
 
 ANTHROPIC_MODELS = {
     "claude-sonnet-4-20250514",
     "claude-opus-4-0-20250514",
     "claude-haiku-4-20250514",
 }
+
+OPENAI_MODELS = {
+    "gpt-4o",
+    "gpt-4o-mini",
+}
+
+GOOGLE_MODELS = {
+    "gemini-1.5-flash",
+    "gemini-1.5-pro",
+}
+
+COMMERCIAL_MODELS = ANTHROPIC_MODELS | OPENAI_MODELS | GOOGLE_MODELS
 
 
 def get_conf_paths(base_dir: str) -> tuple[str, str]:
@@ -65,6 +107,21 @@ def is_anthropic_model(model: str) -> bool:
     return model in ANTHROPIC_MODELS
 
 
+def is_openai_model(model: str) -> bool:
+    """Return True if the model is an OpenAI model."""
+    return model in OPENAI_MODELS
+
+
+def is_google_model(model: str) -> bool:
+    """Return True if the model is a Google Gemini model."""
+    return model in GOOGLE_MODELS
+
+
+def is_cloud_model(model: str) -> bool:
+    """Return True if the model is a commercial/cloud model."""
+    return model in COMMERCIAL_MODELS
+
+
 def get_anthropic_api_key() -> str:
     """Retrieve the Anthropic API key from the environment, prompting if not set.
 
@@ -90,11 +147,62 @@ def get_anthropic_api_key() -> str:
     return key
 
 
+def get_openai_api_key() -> str:
+    """Retrieve the OpenAI API key from the environment, prompting if not set."""
+    key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if key:
+        print("  OPENAI_API_KEY detected in environment [OK]")
+        return key
+
+    print("\n  OPENAI_API_KEY environment variable is not set.")
+    print("  You can set it permanently by adding the following to your shell profile:")
+    print('    export OPENAI_API_KEY="your-key-here"')
+    key = input("\n  Enter your OpenAI API key: ").strip()
+    if not key:
+        print("  ERROR: API key cannot be empty.")
+        import sys
+        sys.exit(1)
+
+    os.environ["OPENAI_API_KEY"] = key
+    print("  API key set for this session.")
+    return key
+
+
+def get_google_api_key() -> str:
+    """Retrieve the Google API key from the environment, prompting if not set."""
+    key = os.environ.get("GOOGLE_API_KEY", "").strip()
+    if key:
+        print("  GOOGLE_API_KEY detected in environment [OK]")
+        return key
+
+    print("\n  GOOGLE_API_KEY environment variable is not set.")
+    print("  You can set it permanently by adding the following to your shell profile:")
+    print('    export GOOGLE_API_KEY="your-key-here"')
+    key = input("\n  Enter your Google API key: ").strip()
+    if not key:
+        print("  ERROR: API key cannot be empty.")
+        import sys
+        sys.exit(1)
+
+    os.environ["GOOGLE_API_KEY"] = key
+    print("  API key set for this session.")
+    return key
+
+
 def prompt_model_selection() -> str:
     """Prompt user to select a model."""
     print("\nSelect a model:")
     for i, model in enumerate(AVAILABLE_MODELS, 1):
-        print(f"  {i}. {model}")
+        label = MODEL_DISPLAY_LABELS.get(model, model)
+        if model in ANTHROPIC_MODELS:
+            env_note = "  [requires ANTHROPIC_API_KEY]"
+        elif model in OPENAI_MODELS:
+            env_note = "  [requires OPENAI_API_KEY]"
+        elif model in GOOGLE_MODELS:
+            env_note = "  [requires GOOGLE_API_KEY]"
+        else:
+            env_note = ""
+        print(f"  {i:>2}. {label}{env_note}")
     num_models = len(AVAILABLE_MODELS)
     valid_choices = {str(i) for i in range(1, num_models + 1)}
     while True:
@@ -193,7 +301,8 @@ def reconfigure(conf_file: str, config: configparser.ConfigParser):
     current_model = config.get("model", "name", fallback="")
     print("  Available models:")
     for i, m in enumerate(AVAILABLE_MODELS, 1):
-        print(f"    {i}. {m}")
+        label = MODEL_DISPLAY_LABELS.get(m, m)
+        print(f"    {i:>2}. {label}")
     choice = input(f"  Model [{current_model}]: ").strip()
     if choice:
         if choice.isdigit() and 1 <= int(choice) <= len(AVAILABLE_MODELS):

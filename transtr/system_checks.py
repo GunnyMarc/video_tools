@@ -26,8 +26,12 @@ MODEL_INSTALL_INSTRUCTIONS = """\
 
 3. Pull the desired model:
      ollama pull llama:latest
-     ollama pull mistral:latest
-     ollama pull gemma:latest
+     ollama pull mistral:7b
+     ollama pull mixtral:8x7b
+     ollama pull mixtral:8x22b
+     ollama pull qwen2.5:latest
+     ollama pull gemma2:latest
+     ollama pull gemma3:latest
 
 4. Verify the model is available:
      ollama list
