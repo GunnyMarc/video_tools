@@ -1,8 +1,8 @@
-"""Summarize video transcription using Ollama, Anthropic, OpenAI, or Google Gemini."""
+"""Summarize video transcription using Ollama, OpenAI, or Google Gemini."""
 
 import requests
 
-from config_manager import is_anthropic_model, is_google_model, is_openai_model
+from config_manager import is_google_model, is_openai_model
 
 
 def summarize(transcript_text: str, instructions: str, model: str, base_url: str = "http://localhost:11434") -> str:
@@ -11,14 +11,12 @@ def summarize(transcript_text: str, instructions: str, model: str, base_url: str
     Args:
         transcript_text: The markdown transcript content to summarize.
         instructions: Markdown instructions defining the desired summary format.
-        model: Model name to use (Ollama, Anthropic, OpenAI, or Google).
+        model: Model name to use (Ollama, OpenAI, or Google).
         base_url: Ollama API base URL (ignored for cloud models).
 
     Returns:
         The generated summary as a string.
     """
-    if is_anthropic_model(model):
-        return _summarize_anthropic(transcript_text, instructions, model)
     if is_openai_model(model):
         return _summarize_openai(transcript_text, instructions, model)
     if is_google_model(model):
@@ -39,21 +37,6 @@ def _summarize_ollama(transcript_text: str, instructions: str, model: str, base_
     )
     response.raise_for_status()
     return response.json()["response"]
-
-
-def _summarize_anthropic(transcript_text: str, instructions: str, model: str) -> str:
-    import anthropic
-
-    client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from env
-    message = client.messages.create(
-        model=model,
-        max_tokens=4096,
-        system=instructions,
-        messages=[
-            {"role": "user", "content": transcript_text},
-        ],
-    )
-    return message.content[0].text
 
 
 def _summarize_openai(transcript_text: str, instructions: str, model: str) -> str:

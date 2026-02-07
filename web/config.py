@@ -26,7 +26,6 @@ from audiotr.src.processor import SUPPORTED_FORMATS as AUDIO_FORMATS
 from transtr.config_manager import (
     AVAILABLE_MODELS as SUMMARIZER_MODELS,
     MODEL_DISPLAY_LABELS,
-    is_anthropic_model,
     is_openai_model,
     is_google_model,
     is_cloud_model,

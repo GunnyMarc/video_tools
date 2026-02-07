@@ -1,6 +1,6 @@
 # Verba
 
-A Python toolkit for media transcription and summarization, built around a two-tier processing pipeline. Tier 1 converts video or audio files to markdown transcripts using OpenAI Whisper. Tier 2 summarizes those transcripts using local Ollama LLMs or Anthropic cloud models.
+A Python toolkit for media transcription and summarization, built around a two-tier processing pipeline. Tier 1 converts video or audio files to markdown transcripts using OpenAI Whisper. Tier 2 summarizes those transcripts using local Ollama LLMs or cloud models (OpenAI, Google Gemini).
 
 ---
 
@@ -44,7 +44,7 @@ verba/
 │   ├── main.py                # Entry point & orchestration
 │   ├── config_manager.py      # Config file I/O & model selection
 │   ├── system_checks.py       # OS detection & validation
-│   ├── summarizer.py          # Ollama/Anthropic API client
+│   ├── summarizer.py          # Ollama/OpenAI/Google API client
 │   ├── requirements.txt       # Python dependencies
 │   └── conf/                  # Runtime config (gitignored)
 │
@@ -55,7 +55,7 @@ verba/
 |-----------|---------|---------|
 | [`videotr/`](videotr/README.md) | Extract audio from video files and transcribe to markdown using OpenAI Whisper and FFmpeg | CLI with multiple commands, batch mode, GPU support, 4 output styles |
 | [`audiotr/`](audiotr/README.md) | Transcribe audio files directly to markdown using OpenAI Whisper and FFmpeg | CLI with multiple commands, batch mode, GPU support, smart format conversion |
-| [`transtr/`](transtr/README.md) | Summarize transcription files using Ollama (local) or Anthropic (cloud) | Config-driven, multi-format input, dual LLM backend, timestamped logging |
+| [`transtr/`](transtr/README.md) | Summarize transcription files using Ollama (local) or cloud LLMs (OpenAI, Gemini) | Config-driven, multi-format input, multi-provider LLM backend, timestamped logging |
 | `mockups_ios/` | Design exploration for iOS interface | Swift/SwiftUI Xcode project ("Jiminy") |
 
 ---
@@ -83,7 +83,7 @@ verba/
 │   │  Convert → Text     │──┘     │  External Services  │            │
 │   │  Text  → Markdown   │        │  • Ollama Server    │            │
 │   └────────┬────────────┘        │    (localhost:11434) │            │
-│            │                     │  • Anthropic API    │            │
+│            │                     │  • OpenAI API      │            │
 │   ┌────────▼────────────┐        │    (cloud)          │            │
 │   │  External Services  │        └─────────────────────┘            │
 │   │  • OpenAI Whisper   │                                            │
@@ -272,7 +272,7 @@ device = auto
 main.py (orchestration — 13-step startup sequence)
   ├─▶ config_manager.py ── load/create transtr.conf, model selection, directory setup
   ├─▶ system_checks.py  ── OS detection, Python version, model verification
-  └─▶ summarizer.py     ── route to Ollama API or Anthropic Messages API
+  └─▶ summarizer.py     ── route to Ollama, OpenAI, or Google API
 ```
 
 ### Startup Sequence
@@ -280,8 +280,8 @@ main.py (orchestration — 13-step startup sequence)
 1. Config bootstrap — create `./conf/transtr.conf` if missing
 2. OS detection — identify host (macOS, Ubuntu, RHEL, etc.)
 3. Python version check — require 3.10+
-4. Model selection — prompt for Ollama or Anthropic model
-5. Model verification — check Ollama installation or Anthropic API key
+4. Model selection — prompt for Ollama or cloud model
+5. Model verification — check Ollama installation or cloud API key
 6. Directory setup — ensure input, stage, output, instructions, and log directories exist
 7. Instructions file — verify user-authored instructions file exists
 8. Display config — show current settings
@@ -302,14 +302,10 @@ main.py (orchestration — 13-step startup sequence)
 | Ollama | `llama:latest` | Local LLM |
 | Ollama | `mistral:latest` | Local LLM |
 | Ollama | `gemma:latest` | Local LLM |
-| Anthropic | `claude-sonnet-4-20250514` | Cloud LLM |
-| Anthropic | `claude-opus-4-0-20250514` | Cloud LLM |
-| Anthropic | `claude-haiku-4-20250514` | Cloud LLM |
 
 ### LLM Routing
 
 - **Ollama path**: POST to `http://localhost:11434/api/generate` with `{model, system, prompt, stream: false}` (600s timeout)
-- **Anthropic path**: `anthropic.Anthropic().messages.create()` with `max_tokens=4096`, requires `ANTHROPIC_API_KEY` environment variable
 
 ### Instructions File
 
@@ -346,10 +342,9 @@ instructions_file = summarize_notes.md
 | Speech-to-text | OpenAI Whisper | Audio transcription |
 | Audio processing | FFmpeg | Video demuxing, audio extraction |
 | LLM inference (local) | Ollama | Local summarization via llama, mistral, gemma |
-| LLM inference (cloud) | Anthropic | Cloud summarization via Anthropic Sonnet/Opus/Haiku |
+| LLM inference (cloud) | OpenAI, Google Gemini | Cloud summarization via GPT-4o, Gemini |
 | CLI framework | Click | Command-line interface (videotr) |
 | HTTP client | Requests | Ollama API calls (transtr) |
-| Anthropic SDK | anthropic | Anthropic API integration (transtr) |
 | Config format | INI (configparser) | Configuration files (both) |
 | Testing | Pytest | Unit tests with mocking |
 | Packaging | setuptools | Installation and entry points |
@@ -358,7 +353,6 @@ instructions_file = summarize_notes.md
 
 - **FFmpeg** — required by videotr for audio extraction
 - **Ollama** — required by transtr when using local models, running on `localhost:11434`
-- **ANTHROPIC_API_KEY** — required by transtr when using Anthropic models (environment variable)
 - **CUDA toolkit** — optional, enables GPU acceleration for Whisper
 
 ### Platform Support
@@ -427,9 +421,6 @@ python -m venv venv
 source venv/bin/activate        # macOS/Linux
 # venv\Scripts\activate         # Windows
 pip install -r requirements.txt
-
-# For Anthropic models, set API key:
-export ANTHROPIC_API_KEY="sk-ant-..."
 
 # Interactive mode (prompts for config on first run)
 python main.py

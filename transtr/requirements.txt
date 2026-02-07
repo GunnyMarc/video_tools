@@ -1,4 +1,3 @@
 requests
-anthropic
 openai
 google-generativeai

@@ -6,7 +6,7 @@ from typing import Dict, Any
 
 from .base import BaseAdapter
 from web.jobs import JobStatus
-from web.config import is_anthropic_model, is_openai_model, is_google_model
+from web.config import is_openai_model, is_google_model
 from transtr.summarizer import summarize
 
 
@@ -36,12 +36,6 @@ class TranstrAdapter(BaseAdapter):
         base_url = settings.get("ollama_base_url", "http://localhost:11434")
 
         # Pre-flight: check API keys for cloud models
-        if is_anthropic_model(model) and not os.environ.get("ANTHROPIC_API_KEY"):
-            job.status = JobStatus.FAILED
-            job.error = "ANTHROPIC_API_KEY not set. Configure it in Settings or set it as an environment variable."
-            job.completed_at = datetime.now()
-            return {"success": False, "error": job.error}
-
         if is_openai_model(model) and not os.environ.get("OPENAI_API_KEY"):
             job.status = JobStatus.FAILED
             job.error = "OPENAI_API_KEY not set. Configure it in Settings or set it as an environment variable."

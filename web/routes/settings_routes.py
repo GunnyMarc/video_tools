@@ -34,7 +34,6 @@ async def update_settings(
     markdown_style: str = Form("timestamped"),
     include_metadata: str = Form("on"),
     ollama_base_url: str = Form("http://localhost:11434"),
-    anthropic_api_key: str = Form(""),
     openai_api_key: str = Form(""),
     google_api_key: str = Form(""),
 ):
@@ -47,8 +46,6 @@ async def update_settings(
     settings.ollama_base_url = ollama_base_url
 
     # Set API keys as environment variables if provided
-    if anthropic_api_key:
-        os.environ["ANTHROPIC_API_KEY"] = anthropic_api_key
     if openai_api_key:
         os.environ["OPENAI_API_KEY"] = openai_api_key
     if google_api_key:

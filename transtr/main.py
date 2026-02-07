@@ -15,10 +15,8 @@ from config_manager import (
     ensure_conf,
     ensure_directory_config,
     ensure_instructions_file,
-    get_anthropic_api_key,
     get_google_api_key,
     get_openai_api_key,
-    is_anthropic_model,
     is_cloud_model,
     is_google_model,
     is_openai_model,
@@ -88,9 +86,7 @@ def main():
     check_model_installed(model, is_cloud=cloud)
 
     # 5a. If cloud/commercial model, ensure the appropriate API key is available
-    if is_anthropic_model(model):
-        get_anthropic_api_key()
-    elif is_openai_model(model):
+    if is_openai_model(model):
         get_openai_api_key()
     elif is_google_model(model):
         get_google_api_key()
