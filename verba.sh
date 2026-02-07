@@ -9,6 +9,7 @@
 #   ./verba.sh --status       Show application status
 #   ./verba.sh --version      Show version information
 #   ./verba.sh --clear-cache  Remove venv and __pycache__ directories
+#   ./verba.sh --log          Tail the latest log file
 
 set -euo pipefail
 
@@ -223,6 +224,20 @@ cmd_clear_cache() {
     log_info "Cache cleared."
 }
 
+cmd_log() {
+    local latest_log
+    latest_log="$(ls -t "${LOG_DIR}"/verba_*.log 2>/dev/null | head -1)"
+    if [[ -z "$latest_log" ]]; then
+        log_info "No log files found in ${LOG_DIR}/"
+        exit 0
+    fi
+
+    log_info "Tailing: ${latest_log}"
+    log_info "Press Ctrl+C to stop."
+    echo ""
+    tail -f "$latest_log"
+}
+
 cmd_help() {
     echo "Usage: $(basename "$0") <command>"
     echo ""
@@ -233,6 +248,7 @@ cmd_help() {
     echo "  --status       Show application status"
     echo "  --version      Show version information"
     echo "  --clear-cache  Remove venv and __pycache__ directories"
+    echo "  --log          Tail the latest log file"
     echo "  --help         Show this help message"
 }
 
@@ -251,6 +267,7 @@ case "$1" in
     --status)      cmd_status      ;;
     --version)     cmd_version     ;;
     --clear-cache) cmd_clear_cache ;;
+    --log)         cmd_log         ;;
     --help|-h)     cmd_help        ;;
     *)
         log_error "Unknown command: $1"
