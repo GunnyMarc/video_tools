@@ -36,9 +36,9 @@ MODEL_DISPLAY_LABELS = {
     "qwen2.5:latest": "Qwen 2.5",
     "gemma2:latest": "Gemma 2",
     "gemma3:latest": "Gemma 3",
-    "claude-sonnet-4-20250514": "Claude Sonnet 4 (Commercial/$$$)",
-    "claude-opus-4-0-20250514": "Claude Opus 4 (Commercial/$$$)",
-    "claude-haiku-4-20250514": "Claude Haiku 4 (Commercial/$$$)",
+    "claude-sonnet-4-20250514": "Anthropic Sonnet 4 (Commercial/$$$)",
+    "claude-opus-4-0-20250514": "Anthropic Opus 4 (Commercial/$$$)",
+    "claude-haiku-4-20250514": "Anthropic Haiku 4 (Commercial/$$$)",
     "gpt-4o": "OpenAI GPT-4o (Commercial/$$$)",
     "gpt-4o-mini": "OpenAI GPT-4o-mini (Commercial/$$$)",
     "gemini-1.5-flash": "Google Gemini 1.5 Flash (Commercial/$$$)",
@@ -103,7 +103,7 @@ def save_config(conf_file: str, config: configparser.ConfigParser):
 
 
 def is_anthropic_model(model: str) -> bool:
-    """Return True if the model is an Anthropic (Claude) model."""
+    """Return True if the model is an Anthropic model."""
     return model in ANTHROPIC_MODELS
 
 

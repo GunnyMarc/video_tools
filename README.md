@@ -1,6 +1,6 @@
 # Verba
 
-A Python toolkit for media transcription and summarization, built around a two-tier processing pipeline. Tier 1 converts video or audio files to markdown transcripts using OpenAI Whisper. Tier 2 summarizes those transcripts using local Ollama LLMs or Anthropic Claude cloud models.
+A Python toolkit for media transcription and summarization, built around a two-tier processing pipeline. Tier 1 converts video or audio files to markdown transcripts using OpenAI Whisper. Tier 2 summarizes those transcripts using local Ollama LLMs or Anthropic cloud models.
 
 ---
 
@@ -55,7 +55,7 @@ verba/
 |-----------|---------|---------|
 | [`videotr/`](videotr/README.md) | Extract audio from video files and transcribe to markdown using OpenAI Whisper and FFmpeg | CLI with multiple commands, batch mode, GPU support, 4 output styles |
 | [`audiotr/`](audiotr/README.md) | Transcribe audio files directly to markdown using OpenAI Whisper and FFmpeg | CLI with multiple commands, batch mode, GPU support, smart format conversion |
-| [`transtr/`](transtr/README.md) | Summarize transcription files using Ollama (local) or Anthropic Claude (cloud) | Config-driven, multi-format input, dual LLM backend, timestamped logging |
+| [`transtr/`](transtr/README.md) | Summarize transcription files using Ollama (local) or Anthropic (cloud) | Config-driven, multi-format input, dual LLM backend, timestamped logging |
 | `mockups_ios/` | Design exploration for iOS interface | Swift/SwiftUI Xcode project ("Jiminy") |
 
 ---
@@ -124,7 +124,7 @@ verba/
   │ Audio  │       │ 16kHz    │         │ + Timing  │  │   │   ┌─────┴─────┐   │
   └────────┘       │ Mono     │         └───────────┘  │   │   ▼           ▼   │
                    └──────────┘                        │   │ ┌───────┐ ┌──────┐│
-                   (skipped if already                 │   │ │Ollama │ │Claude││
+                   (skipped if already                 │   │ │Ollama │ │Anthr.││
                     in correct format)                 │   │ │(local)│ │(API) ││
                                                        │   │ └───┬───┘ └──┬───┘│
                                                        ▼   │     └────┬───┘    │
@@ -346,10 +346,10 @@ instructions_file = summarize_notes.md
 | Speech-to-text | OpenAI Whisper | Audio transcription |
 | Audio processing | FFmpeg | Video demuxing, audio extraction |
 | LLM inference (local) | Ollama | Local summarization via llama, mistral, gemma |
-| LLM inference (cloud) | Anthropic Claude | Cloud summarization via Claude Sonnet/Opus/Haiku |
+| LLM inference (cloud) | Anthropic | Cloud summarization via Anthropic Sonnet/Opus/Haiku |
 | CLI framework | Click | Command-line interface (videotr) |
 | HTTP client | Requests | Ollama API calls (transtr) |
-| Anthropic SDK | anthropic | Claude API integration (transtr) |
+| Anthropic SDK | anthropic | Anthropic API integration (transtr) |
 | Config format | INI (configparser) | Configuration files (both) |
 | Testing | Pytest | Unit tests with mocking |
 | Packaging | setuptools | Installation and entry points |
@@ -358,7 +358,7 @@ instructions_file = summarize_notes.md
 
 - **FFmpeg** — required by videotr for audio extraction
 - **Ollama** — required by transtr when using local models, running on `localhost:11434`
-- **ANTHROPIC_API_KEY** — required by transtr when using Anthropic Claude models (environment variable)
+- **ANTHROPIC_API_KEY** — required by transtr when using Anthropic models (environment variable)
 - **CUDA toolkit** — optional, enables GPU acceleration for Whisper
 
 ### Platform Support
@@ -428,7 +428,7 @@ source venv/bin/activate        # macOS/Linux
 # venv\Scripts\activate         # Windows
 pip install -r requirements.txt
 
-# For Anthropic Claude models, set API key:
+# For Anthropic models, set API key:
 export ANTHROPIC_API_KEY="sk-ant-..."
 
 # Interactive mode (prompts for config on first run)

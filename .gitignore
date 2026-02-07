@@ -2,7 +2,6 @@
 .DS_Store
 
 *.tar.gz
-.claude/
 __pycache__/
 .venv/
 .env/

@@ -1,10 +1,10 @@
 # Transtr
 
-**Video Transcription Summarizer** — a config-driven CLI application that summarizes video transcription files using LLMs via [Ollama](https://ollama.com) (local), [Anthropic Claude](https://www.anthropic.com), [OpenAI](https://openai.com), or [Google Gemini](https://ai.google.dev) (cloud). Transtr reads input files from a configured directory, applies summarization instructions through a selected model, and writes markdown summaries to an output directory.
+**Video Transcription Summarizer** — a config-driven CLI application that summarizes video transcription files using LLMs via [Ollama](https://ollama.com) (local), [Anthropic](https://www.anthropic.com), [OpenAI](https://openai.com), or [Google Gemini](https://ai.google.dev) (cloud). Transtr reads input files from a configured directory, applies summarization instructions through a selected model, and writes markdown summaries to an output directory.
 
 ## Features
 
-- **Multi-Provider LLM Backend**: Local Ollama models and cloud-based Anthropic Claude, OpenAI, and Google Gemini models
+- **Multi-Provider LLM Backend**: Local Ollama models and cloud-based Anthropic, OpenAI, and Google Gemini models
 - **Config-File Driven**: Persistent `./conf/transtr.conf` — no repeated prompts on subsequent runs
 - **Automatic OS Detection**: Identifies macOS, Ubuntu, RHEL, SuSe Linux, Rocky Linux, and Windows Server
 - **Model Verification**: Checks that Ollama models are installed or that the required API key is set before processing
@@ -19,7 +19,7 @@
 - **Python 3.10+**
 - **Ollama** installed and running locally (for Ollama models only)
   - At least one Ollama model pulled (see [Model Installation](#model-installation))
-- **ANTHROPIC_API_KEY** environment variable set (for Anthropic Claude models only)
+- **ANTHROPIC_API_KEY** environment variable set (for Anthropic models only)
 - **OPENAI_API_KEY** environment variable set (for OpenAI models only)
 - **GOOGLE_API_KEY** environment variable set (for Google Gemini models only)
 
@@ -53,7 +53,7 @@ pip install -r requirements.txt
 Commercial/cloud models require an API key set in the environment. Transtr will prompt for the key at startup if it is not set, and configure it for the current session.
 
 ```bash
-# Anthropic Claude models
+# Anthropic models
 export ANTHROPIC_API_KEY="your-key-here"
 
 # OpenAI models
@@ -169,9 +169,9 @@ Done. Exiting.
 
 | Model ID | Display Name | Provider | Required Environment Variable |
 |----------|-------------|----------|-------------------------------|
-| `claude-sonnet-4-20250514` | Claude Sonnet 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
-| `claude-opus-4-0-20250514` | Claude Opus 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
-| `claude-haiku-4-20250514` | Claude Haiku 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
+| `claude-sonnet-4-20250514` | Anthropic Sonnet 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
+| `claude-opus-4-0-20250514` | Anthropic Opus 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
+| `claude-haiku-4-20250514` | Anthropic Haiku 4 (Commercial/$$$) | Anthropic | `ANTHROPIC_API_KEY` |
 | `gpt-4o` | OpenAI GPT-4o (Commercial/$$$) | OpenAI | `OPENAI_API_KEY` |
 | `gpt-4o-mini` | OpenAI GPT-4o-mini (Commercial/$$$) | OpenAI | `OPENAI_API_KEY` |
 | `gemini-1.5-flash` | Google Gemini 1.5 Flash (Commercial/$$$) | Google | `GOOGLE_API_KEY` |
@@ -197,11 +197,11 @@ Done. Exiting.
 
 #### Anthropic Models (Commercial/$$$)
 
-**claude-sonnet-4-20250514** is Anthropic's balanced cloud model, offering strong reasoning and writing quality at moderate cost and latency. It handles long transcripts well, follows complex instructions reliably, and produces well-organized summaries. Sonnet is the recommended starting point for cloud-based summarization when cost and quality both matter. Requires `ANTHROPIC_API_KEY`.
+**Anthropic Sonnet 4** (`claude-sonnet-4-20250514`) is Anthropic's balanced cloud model, offering strong reasoning and writing quality at moderate cost and latency. It handles long transcripts well, follows complex instructions reliably, and produces well-organized summaries. Sonnet is the recommended starting point for cloud-based summarization when cost and quality both matter. Requires `ANTHROPIC_API_KEY`.
 
-**claude-opus-4-0-20250514** is Anthropic's most capable model, delivering the highest quality output across reasoning, nuance, and instruction adherence. It excels at complex summarization tasks that require understanding subtle context, technical terminology, or multi-layered content. It is slower and more expensive per token than Sonnet, making it best suited for high-value content where output quality is the top priority. Requires `ANTHROPIC_API_KEY`.
+**Anthropic Opus 4** (`claude-opus-4-0-20250514`) is Anthropic's most capable model, delivering the highest quality output across reasoning, nuance, and instruction adherence. It excels at complex summarization tasks that require understanding subtle context, technical terminology, or multi-layered content. It is slower and more expensive per token than Sonnet, making it best suited for high-value content where output quality is the top priority. Requires `ANTHROPIC_API_KEY`.
 
-**claude-haiku-4-20250514** is Anthropic's fastest and most cost-effective cloud model. It provides good summarization quality at significantly lower latency and cost compared to Sonnet and Opus. It is well-suited for high-volume batch processing or situations where turnaround speed matters more than capturing every nuance in the source material. Requires `ANTHROPIC_API_KEY`.
+**Anthropic Haiku 4** (`claude-haiku-4-20250514`) is Anthropic's fastest and most cost-effective cloud model. It provides good summarization quality at significantly lower latency and cost compared to Sonnet and Opus. It is well-suited for high-volume batch processing or situations where turnaround speed matters more than capturing every nuance in the source material. Requires `ANTHROPIC_API_KEY`.
 
 #### OpenAI Models (Commercial/$$$)
 
@@ -335,7 +335,7 @@ If the selected Ollama model is not installed, Transtr will exit and print these
 Commercial models are cloud-based and require no local installation. Set the appropriate API key for your selected provider:
 
 ```bash
-# Anthropic Claude models
+# Anthropic models
 export ANTHROPIC_API_KEY="your-key-here"
 
 # OpenAI models
@@ -369,7 +369,7 @@ transtr/
 | `config_manager.py` | Manages `./conf/transtr.conf`. Handles creation of the conf directory and file, reading/writing config values, model selection prompts (Ollama, Anthropic, OpenAI, and Google), directory path prompts, instructions file verification, API key retrieval for all commercial providers, and interactive reconfiguration. |
 | `system_checks.py` | Detects the host OS and maps it to the allowed OS list. Validates Python version (3.10+). Checks whether the selected Ollama model is installed via `ollama list`. Skips local checks for cloud models. |
 | `summarizer.py` | Contains the `summarize()` function. Routes to Ollama REST API (`/api/generate`), Anthropic Messages API, OpenAI Chat Completions API, or Google Generative AI API depending on the selected model. Returns the generated summary as a string. |
-| `requirements.txt` | Lists Python dependencies: `requests` (Ollama HTTP client), `anthropic` (Claude SDK), `openai` (OpenAI SDK), and `google-generativeai` (Google Gemini SDK). |
+| `requirements.txt` | Lists Python dependencies: `requests` (Ollama HTTP client), `anthropic` (Anthropic SDK), `openai` (OpenAI SDK), and `google-generativeai` (Google Gemini SDK). |
 
 ## Architecture
 
