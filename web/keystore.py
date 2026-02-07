@@ -15,10 +15,28 @@ class KeyStore:
     persisted as encrypted JSON at .verba_keys.dat.
     """
 
-    VENDORS = ["anthropic", "google", "ollama", "openai"]
+    VENDORS = [
+        "abacus_chatllm",
+        "anthropic",
+        "circuit",
+        "google",
+        "ollama",
+        "openai",
+    ]
+
+    VENDOR_LABELS = {
+        "abacus_chatllm": "Abacus.ChatLLM",
+        "anthropic": "Anthropic",
+        "circuit": "Circuit",
+        "google": "Google",
+        "ollama": "Ollama",
+        "openai": "OpenAI",
+    }
 
     ENV_VAR_MAP = {
+        "abacus_chatllm": "ABACUS_CHATLLM_API_KEY",
         "anthropic": "ANTHROPIC_API_KEY",
+        "circuit": "CIRCUIT_API_KEY",
         "google": "GOOGLE_API_KEY",
         "ollama": "OLLAMA_API_KEY",
         "openai": "OPENAI_API_KEY",
