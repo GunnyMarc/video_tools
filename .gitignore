@@ -4,6 +4,11 @@
 *.tar.gz
 .claude/
 __pycache__/
+.venv/
+.env/
+venv/
+env/
+.virtualenv/
 videotr/conf/videotr.conf
 transtr/conf/transtr.conf
 audiotr/conf/audiotr.conf
