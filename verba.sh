@@ -24,6 +24,9 @@ PYTHON="${VENV_DIR}/bin/python"
 PIP="${VENV_DIR}/bin/pip"
 PID_FILE="${WEB_DIR}/.verba.pid"
 LOG_DIR="${WEB_DIR}/log"
+CERTS_DIR="${WEB_DIR}/certs"
+CERT_FILE="${CERTS_DIR}/cert.pem"
+KEY_FILE="${CERTS_DIR}/key.pem"
 PORT=30319
 
 # ---------------------------------------------------------------------------
@@ -59,7 +62,7 @@ cleanup_pid() {
 cmd_start() {
     if is_running; then
         log_info "Verba is already running (PID $(get_pid))."
-        log_info "http://localhost:${PORT}"
+        log_info "https://localhost:${PORT}"
         exit 0
     fi
 
@@ -84,6 +87,17 @@ cmd_start() {
         exit 1
     fi
 
+    # --- SSL certificates ---
+    mkdir -p "$CERTS_DIR"
+    if [[ ! -f "$CERT_FILE" ]] || [[ ! -f "$KEY_FILE" ]]; then
+        log_info "Generating self-signed SSL certificate ..."
+        openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout "$KEY_FILE" \
+            -out "$CERT_FILE" \
+            -days 365 \
+            -subj "/CN=localhost" 2>/dev/null
+    fi
+
     # --- Log directory ---
     mkdir -p "$LOG_DIR"
 
@@ -93,9 +107,10 @@ cmd_start() {
     local log_file="${LOG_DIR}/verba_${timestamp}.log"
 
     # --- Start the server ---
-    log_info "Launching server on port ${PORT} ..."
+    log_info "Launching server on port ${PORT} (HTTPS) ..."
     cd "$SCRIPT_DIR"
-    nohup "$PYTHON" -m web.run > "$log_file" 2>&1 &
+    SSL_CERTFILE="$CERT_FILE" SSL_KEYFILE="$KEY_FILE" \
+        nohup "$PYTHON" -m web.run > "$log_file" 2>&1 &
     local server_pid=$!
 
     # Wait briefly to confirm the process started
@@ -103,7 +118,7 @@ cmd_start() {
     if kill -0 "$server_pid" 2>/dev/null; then
         echo "$server_pid" > "$PID_FILE"
         log_info "Verba started (PID ${server_pid})."
-        log_info "URL:  http://localhost:${PORT}"
+        log_info "URL:  https://localhost:${PORT}"
         log_info "Logs: ${log_file}"
     else
         log_error "Server failed to start. Check logs: ${log_file}"
@@ -164,7 +179,7 @@ cmd_status() {
         local pid
         pid="$(get_pid)"
         log_info "Verba is running (PID ${pid})."
-        log_info "URL:  http://localhost:${PORT}"
+        log_info "URL:  https://localhost:${PORT}"
 
         # Show latest log file
         local latest_log
