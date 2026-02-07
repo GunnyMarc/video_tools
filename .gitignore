@@ -6,3 +6,4 @@
 __pycache__/
 videotr/conf/videotr.conf
 transtr/conf/transtr.conf
+audiotr/conf/audiotr.conf

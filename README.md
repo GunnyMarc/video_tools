@@ -1,13 +1,13 @@
-# Video Tools
+# Verba
 
-A Python toolkit for video transcription and summarization, built around a two-tier processing pipeline. Tier 1 converts video files to markdown transcripts using OpenAI Whisper. Tier 2 summarizes those transcripts using local Ollama LLMs or Anthropic Claude cloud models.
+A Python toolkit for media transcription and summarization, built around a two-tier processing pipeline. Tier 1 converts video or audio files to markdown transcripts using OpenAI Whisper. Tier 2 summarizes those transcripts using local Ollama LLMs or Anthropic Claude cloud models.
 
 ---
 
 ## Repository Structure
 
 ```
-video_tools/
+verba/
 ├── videotr/                   # Video-to-transcript module (Tier 1)
 │   ├── main.py                # Entry point
 │   ├── setup.py               # Package installation
@@ -16,6 +16,22 @@ video_tools/
 │   │   ├── cli.py             # Click CLI interface
 │   │   ├── config.py          # Configuration management
 │   │   ├── extractor.py       # FFmpeg audio extraction
+│   │   ├── transcriber.py     # OpenAI Whisper integration
+│   │   ├── formatter.py       # Markdown output formatting
+│   │   └── pipeline.py        # Orchestration workflow
+│   ├── tests/                 # Unit tests
+│   ├── examples/              # Usage examples
+│   ├── conf/                  # Runtime config (gitignored)
+│   └── output/                # Default output directory
+│
+├── audiotr/                   # Audio-to-transcript module (Tier 1)
+│   ├── main.py                # Entry point
+│   ├── setup.py               # Package installation
+│   ├── requirements.txt       # Python dependencies
+│   ├── src/
+│   │   ├── cli.py             # Click CLI interface
+│   │   ├── config.py          # Configuration management
+│   │   ├── processor.py       # Audio validation and format conversion
 │   │   ├── transcriber.py     # OpenAI Whisper integration
 │   │   ├── formatter.py       # Markdown output formatting
 │   │   └── pipeline.py        # Orchestration workflow
@@ -38,6 +54,7 @@ video_tools/
 | Directory | Purpose | Details |
 |-----------|---------|---------|
 | [`videotr/`](videotr/README.md) | Extract audio from video files and transcribe to markdown using OpenAI Whisper and FFmpeg | CLI with multiple commands, batch mode, GPU support, 4 output styles |
+| [`audiotr/`](audiotr/README.md) | Transcribe audio files directly to markdown using OpenAI Whisper and FFmpeg | CLI with multiple commands, batch mode, GPU support, smart format conversion |
 | [`transtr/`](transtr/README.md) | Summarize transcription files using Ollama (local) or Anthropic Claude (cloud) | Config-driven, multi-format input, dual LLM backend, timestamped logging |
 | `mockups_ios/` | Design exploration for iOS interface | Swift/SwiftUI Xcode project ("Jiminy") |
 
@@ -48,25 +65,31 @@ video_tools/
 ### System Overview
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                         VIDEO_TOOLS                              │
-│                                                                  │
-│   ┌─────────────────────┐         ┌─────────────────────┐       │
-│   │   videotr (Tier 1)  │         │   transtr (Tier 2)  │       │
-│   │                     │         │                     │       │
-│   │  Video → Audio      │  .md    │  Transcript → LLM   │       │
-│   │  Audio → Text       │ ─────▶  │  LLM → Summary      │       │
-│   │  Text  → Markdown   │ files   │  Summary → Markdown  │       │
-│   └────────┬────────────┘         └────────┬────────────┘       │
-│            │                               │                    │
-│   ┌────────▼────────────┐         ┌────────▼────────────┐       │
-│   │  External Services  │         │  External Services  │       │
-│   │  • OpenAI Whisper   │         │  • Ollama Server    │       │
-│   │  • FFmpeg           │         │    (localhost:11434) │       │
-│   └─────────────────────┘         │  • Anthropic API    │       │
-│                                   │    (cloud)          │       │
-│                                   └─────────────────────┘       │
-└──────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────┐
+│                              VERBA                                    │
+│                                                                       │
+│   ┌─────────────────────┐                                            │
+│   │   videotr (Tier 1)  │                                            │
+│   │                     │                                            │
+│   │  Video → Audio      │  .md    ┌─────────────────────┐           │
+│   │  Audio → Text       │ ─────▶  │   transtr (Tier 2)  │           │
+│   │  Text  → Markdown   │ files   │                     │           │
+│   └────────┬────────────┘  ┌────▶ │  Transcript → LLM   │           │
+│            │               │      │  LLM → Summary      │           │
+│   ┌─────────────────────┐  │      │  Summary → Markdown  │           │
+│   │   audiotr (Tier 1)  │  │      └────────┬────────────┘           │
+│   │                     │  │               │                         │
+│   │  Audio → Validate   │ .md    ┌────────▼────────────┐            │
+│   │  Convert → Text     │──┘     │  External Services  │            │
+│   │  Text  → Markdown   │        │  • Ollama Server    │            │
+│   └────────┬────────────┘        │    (localhost:11434) │            │
+│            │                     │  • Anthropic API    │            │
+│   ┌────────▼────────────┐        │    (cloud)          │            │
+│   │  External Services  │        └─────────────────────┘            │
+│   │  • OpenAI Whisper   │                                            │
+│   │  • FFmpeg           │                                            │
+│   └─────────────────────┘                                            │
+└───────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -74,8 +97,8 @@ video_tools/
 ## End-to-End Data Flow
 
 ```
-                    TIER 1 (videotr)                        TIER 2 (transtr)
-                    ────────────────                        ────────────────
+  TIER 1a (videotr)                                         TIER 2 (transtr)
+  ─────────────────                                         ────────────────
 
   Video File        AudioExtractor        Transcriber       MarkdownFormatter
   (.mov/.mp4/       (FFmpeg)              (Whisper)         (4 styles)
@@ -83,30 +106,33 @@ video_tools/
       │                  │                     │                  │
       ▼                  ▼                     ▼                  ▼
   ┌────────┐       ┌──────────┐         ┌───────────┐      ┌───────────┐
-  │ Input  │──────▶│ Temp WAV │────────▶│ Segments  │─────▶│ .md File  │
-  │ Video  │       │ 16kHz    │         │ + Timing  │      │ Transcript│
-  └────────┘       │ Mono     │         └───────────┘      └─────┬─────┘
-                   └──────────┘                                  │
-                                                                 ▼
-                                                     ┌─────────────────────┐
-                                                     │  transtr            │
-                                                     │  ┌───────────────┐  │
-                                                     │  │ Instructions  │  │
-                                                     │  │ + Transcript  │  │
-                                                     │  └───────┬───────┘  │
-                                                     │          │          │
-                                                     │    ┌─────┴─────┐   │
-                                                     │    ▼           ▼   │
-                                                     │ ┌───────┐ ┌──────┐ │
-                                                     │ │Ollama │ │Claude│ │
-                                                     │ │(local)│ │(API) │ │
-                                                     │ └───┬───┘ └──┬───┘ │
-                                                     │     └────┬───┘     │
-                                                     │          ▼         │
-                                                     │  ┌───────────────┐ │
-                                                     │  │ Summary .md   │ │
-                                                     │  └───────────────┘ │
-                                                     └────────────────────┘
+  │ Input  │──────▶│ Temp WAV │────────▶│ Segments  │─────▶│ .md File  │──┐
+  │ Video  │       │ 16kHz    │         │ + Timing  │      │ Transcript│  │
+  └────────┘       │ Mono     │         └───────────┘      └───────────┘  │
+                   └──────────┘                                           │
+                                                                          │
+  TIER 1b (audiotr)                                                       │
+  ─────────────────                                                       │
+                                                                          ▼
+  Audio File        AudioProcessor        Transcriber       ┌────────────────────┐
+  (.mp3/.wav/       (FFmpeg)              (Whisper)         │  transtr           │
+   .flac/etc.)                                              │  ┌──────────────┐  │
+      │                  │                     │            │  │ Instructions │  │
+      ▼                  ▼                     ▼            │  │ + Transcript │  │
+  ┌────────┐       ┌──────────┐         ┌───────────┐      │  └──────┬───────┘  │
+  │ Input  │──────▶│ WAV      │────────▶│ Segments  │──┐   │         │          │
+  │ Audio  │       │ 16kHz    │         │ + Timing  │  │   │   ┌─────┴─────┐   │
+  └────────┘       │ Mono     │         └───────────┘  │   │   ▼           ▼   │
+                   └──────────┘                        │   │ ┌───────┐ ┌──────┐│
+                   (skipped if already                 │   │ │Ollama │ │Claude││
+                    in correct format)                 │   │ │(local)│ │(API) ││
+                                                       │   │ └───┬───┘ └──┬───┘│
+                                                       ▼   │     └────┬───┘    │
+                                                 ┌──────────┐        ▼        │
+                                                 │ .md File │ ┌─────────────┐ │
+                                                 │Transcript│ │ Summary .md │ │
+                                                 └─────┬────┘ └─────────────┘ │
+                                                       └──▶ └─────────────────┘
 ```
 
 ---
@@ -140,7 +166,7 @@ main.py
 | `cli.py` | — | Click-based CLI with interactive prompts, progress bars, batch mode |
 | `config.py` | — | Load/save `videotr.conf`, manage directories and model settings |
 
-### Supported Input Formats
+### Supported Input Formats (videotr)
 
 `.mov`, `.mpeg`, `.mpg`, `.mkv`, `.mp4`, `.avi`, `.webm`
 
@@ -173,6 +199,60 @@ model = base
 
 [Directories]
 input_dir = /path/to/videos
+stage_dir = /path/to/temp
+output_dir = /path/to/transcripts
+logs_dir = /path/to/logs
+
+[Language]
+language = auto
+
+[Processing]
+device = auto
+```
+
+---
+
+## Audiotr Internal Architecture
+
+```
+main.py
+  └─▶ cli.py (Click CLI)
+        ├── [default]   ── interactive mode (single or batch)
+        ├── info AUDIO  ── display audio metadata
+        ├── models      ── list Whisper models
+        ├── formats     ── list supported formats
+        └── --configure ── interactive config editor
+              │
+              ▼
+        pipeline.py (TranscriptionPipeline)
+              ├─▶ processor.py  ── Audio validation and format conversion
+              ├─▶ transcriber.py ── Whisper speech-to-text
+              └─▶ formatter.py   ── Markdown output (4 styles)
+```
+
+### Key Components
+
+| Module | Class | Responsibility |
+|--------|-------|---------------|
+| `processor.py` | `AudioProcessor` | Validate audio format, convert to 16kHz mono WAV via FFmpeg (skips if already compatible) |
+| `transcriber.py` | `Transcriber` | Load Whisper model, transcribe audio to timed segments |
+| `formatter.py` | `MarkdownFormatter` | Format transcription results into markdown (simple, timestamped, detailed, srt_style) |
+| `pipeline.py` | `TranscriptionPipeline` | Orchestrate validation → conversion → transcription → formatting workflow |
+| `cli.py` | — | Click-based CLI with interactive prompts, progress bars, batch mode |
+| `config.py` | — | Load/save `audiotr.conf`, manage directories and model settings |
+
+### Supported Input Formats (audiotr)
+
+`.mp3`, `.wav`, `.aac`, `.flac`, `.m4a`, `.ogg`, `.wma`, `.opus`, `.aiff`, `.alac`
+
+### Configuration (audiotr.conf)
+
+```ini
+[Model]
+model = base
+
+[Directories]
+input_dir = /path/to/audio
 stage_dir = /path/to/temp
 output_dir = /path/to/transcripts
 logs_dir = /path/to/logs
@@ -317,6 +397,28 @@ python main.py formats
 python main.py --configure
 ```
 
+### Transcribe audio (audiotr)
+
+```bash
+cd audiotr
+pip install -e .
+# or: pip install -r requirements.txt
+
+# Interactive mode (prompts for config on first run)
+python main.py
+
+# With CLI overrides
+python main.py --model medium --device cuda --style detailed
+
+# Subcommands
+python main.py info recording.mp3
+python main.py models
+python main.py formats
+
+# Reconfigure settings
+python main.py --configure
+```
+
 ### Summarize transcripts (transtr)
 
 ```bash
@@ -343,4 +445,5 @@ Transtr runs an interactive startup sequence, validates the environment, and the
 ## Module Documentation
 
 - **[videotr/README.md](videotr/README.md)** — Installation, CLI commands, API reference, Whisper model details, markdown output styles, troubleshooting
+- **[audiotr/README.md](audiotr/README.md)** — Installation, CLI commands, API reference, supported audio formats, smart conversion, troubleshooting
 - **[transtr/README.md](transtr/README.md)** — Configuration file format, startup sequence, architecture diagrams, data flow, error handling

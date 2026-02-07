@@ -1,0 +1,22 @@
+# Audio Transcription Dependencies
+
+# OpenAI Whisper for speech-to-text transcription
+openai-whisper>=20231117
+
+# FFmpeg Python wrapper for audio format conversion
+ffmpeg-python>=0.2.0
+
+# Progress bar for CLI
+tqdm>=4.66.0
+
+# For handling various audio formats
+pydub>=0.25.1
+
+# CLI argument parsing (enhanced)
+click>=8.1.0
+
+# For timestamp formatting
+python-dateutil>=2.8.2
+
+# Optional: faster-whisper for improved performance (uses CTranslate2)
+# faster-whisper>=0.10.0
