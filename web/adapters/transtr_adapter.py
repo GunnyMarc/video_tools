@@ -2,7 +2,7 @@
 
 import os
 from datetime import datetime
-from typing import Dict, Any
+from typing import Dict, Any, List, Tuple
 
 from .base import BaseAdapter
 from web.jobs import JobStatus
@@ -70,3 +70,36 @@ class TranstrAdapter(BaseAdapter):
             job.error = str(e)
             job.completed_at = datetime.now()
             return {"success": False, "error": str(e)}
+
+    def run_batch(self, job, file_texts: List[Tuple[str, str]], instructions: str, settings: dict) -> Dict[str, Any]:
+        """Summarize multiple transcript files sequentially."""
+        job.status = JobStatus.RUNNING
+        job.started_at = datetime.now()
+
+        model = settings.get("model", "llama:latest")
+        base_url = settings.get("ollama_base_url", "http://localhost:11434")
+
+        results = []
+        total = len(file_texts)
+
+        for i, (filename, text) in enumerate(file_texts):
+            job.update_progress(i / total, f"Summarizing {i + 1}/{total}: {filename}")
+            try:
+                summary = summarize(text, instructions, model, base_url)
+                results.append({"file": filename, "success": True, "output_length": len(summary)})
+            except Exception as e:
+                results.append({"file": filename, "success": False, "error": str(e)})
+
+        job.update_progress(1.0, "Batch summarization complete.")
+        success_count = sum(1 for r in results if r["success"])
+        job.status = JobStatus.COMPLETED
+        job.completed_at = datetime.now()
+        job.result = {
+            "success": True,
+            "batch": True,
+            "total": total,
+            "success_count": success_count,
+            "failed_count": total - success_count,
+            "results": results,
+        }
+        return job.result

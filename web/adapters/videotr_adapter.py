@@ -2,7 +2,7 @@
 
 import os
 from datetime import datetime
-from typing import Dict, Any
+from typing import Dict, Any, List
 
 from .base import BaseAdapter
 from web.jobs import JobStatus
@@ -72,3 +72,49 @@ class VideotrAdapter(BaseAdapter):
         finally:
             pipeline.cleanup()
             job.completed_at = datetime.now()
+
+    def run_batch(self, job, file_paths: List[str], output_dir: str, settings: dict) -> Dict[str, Any]:
+        """Process multiple video files sequentially."""
+        job.status = JobStatus.RUNNING
+        job.started_at = datetime.now()
+
+        results = []
+        total = len(file_paths)
+
+        for i, path in enumerate(file_paths):
+            filename = os.path.basename(path)
+            job.update_progress(i / total, f"Processing {i + 1}/{total}: {filename}")
+
+            pipeline = TranscriptionPipeline(
+                model=settings.get("model", "base"),
+                style=settings.get("style", "timestamped"),
+                language=settings.get("language"),
+                device=settings.get("device"),
+                keep_audio=False,
+                include_metadata=settings.get("include_metadata", True),
+            )
+
+            try:
+                stem = os.path.splitext(filename)[0]
+                output_path = os.path.join(output_dir, f"{stem}_transcript.md")
+                with self.suppress_stdout():
+                    result = pipeline.process(path, output_path, None)
+                results.append({"file": filename, "success": result.success, "error": result.error})
+            except Exception as e:
+                results.append({"file": filename, "success": False, "error": str(e)})
+            finally:
+                pipeline.cleanup()
+
+        job.update_progress(1.0, "Batch processing complete.")
+        success_count = sum(1 for r in results if r["success"])
+        job.status = JobStatus.COMPLETED
+        job.completed_at = datetime.now()
+        job.result = {
+            "success": True,
+            "batch": True,
+            "total": total,
+            "success_count": success_count,
+            "failed_count": total - success_count,
+            "results": results,
+        }
+        return job.result

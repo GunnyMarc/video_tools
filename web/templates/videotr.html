@@ -12,7 +12,14 @@
           hx-encoding="multipart/form-data"
           hx-indicator="#upload-indicator">
 
-        <div class="form-group">
+        <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+            <input type="checkbox" name="batch_process" id="batch_process" value="on"
+                   onchange="document.getElementById('file-group').classList.toggle('hidden', this.checked); document.getElementById('file').required = !this.checked;">
+            <label for="batch_process" style="margin-bottom: 0;">Batch Process</label>
+            <small style="margin-left: 0.5rem;">(process all files in videotr/input/)</small>
+        </div>
+
+        <div class="form-group" id="file-group">
             <label for="file">Video File</label>
             <input type="file" name="file" id="file" accept="{{ video_accept }}" required>
             <small>Supported: {{ video_formats }}</small>

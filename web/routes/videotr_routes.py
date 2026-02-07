@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from sse_starlette.sse import EventSourceResponse
 
-from web.config import WHISPER_MODELS, MARKDOWN_STYLES, VIDEO_FORMATS
+from web.config import WHISPER_MODELS, MARKDOWN_STYLES, VIDEO_FORMATS, INPUT_DIRS
 from web.jobs import JobStatus
 from web.adapters.videotr_adapter import VideotrAdapter
 
@@ -36,29 +36,13 @@ async def videotr_page(request: Request):
 @router.post("/upload")
 async def upload_video(
     request: Request,
-    file: UploadFile = File(...),
+    file: UploadFile = File(None),
     model: str = Form("base"),
     style: str = Form("timestamped"),
     language: str = Form(""),
+    batch_process: str = Form(""),
 ):
-    # Validate file extension
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in VIDEO_FORMATS:
-        templates = request.app.state.templates
-        return templates.TemplateResponse("partials/error.html", {
-            "request": request,
-            "error": f"Unsupported format: {ext}. Supported: {', '.join(sorted(VIDEO_FORMATS))}",
-        })
-
-    # Save uploaded file
-    upload_dir = request.app.state.upload_dir
-    safe_name = f"{uuid.uuid4().hex[:8]}_{file.filename}"
-    upload_path = os.path.join(upload_dir, safe_name)
-    with open(upload_path, "wb") as f:
-        content = await file.read()
-        f.write(content)
-
-    # Build settings
+    templates = request.app.state.templates
     settings = request.app.state.settings
     job_settings = {
         "model": model,
@@ -68,24 +52,62 @@ async def upload_video(
         "include_metadata": settings.include_metadata,
     }
 
-    # Create job and submit
-    job = request.app.state.job_manager.create_job(
-        job_type="videotr",
-        input_filename=file.filename or "unknown",
-        settings=job_settings,
-    )
+    # --- Batch mode ---
+    if batch_process == "on":
+        input_dir = INPUT_DIRS["videotr"]
+        file_paths = sorted(
+            os.path.join(input_dir, f)
+            for f in os.listdir(input_dir)
+            if os.path.isfile(os.path.join(input_dir, f))
+            and os.path.splitext(f)[1].lower() in VIDEO_FORMATS
+        )
+        if not file_paths:
+            return templates.TemplateResponse("partials/error.html", {
+                "request": request,
+                "error": f"No supported video files found in videotr/input/",
+            })
 
+        label = f"Batch ({len(file_paths)} files)"
+        job = request.app.state.job_manager.create_job(
+            job_type="videotr", input_filename=label, settings=job_settings,
+        )
+        output_dir = request.app.state.output_dir
+        request.app.state.executor.submit(
+            adapter.run_batch, job, file_paths, output_dir, job_settings
+        )
+        return templates.TemplateResponse("partials/progress.html", {
+            "request": request, "job_id": job.id, "filename": label, "tool": "videotr",
+        })
+
+    # --- Single file mode ---
+    if not file or not file.filename:
+        return templates.TemplateResponse("partials/error.html", {
+            "request": request, "error": "No file selected.",
+        })
+
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in VIDEO_FORMATS:
+        return templates.TemplateResponse("partials/error.html", {
+            "request": request,
+            "error": f"Unsupported format: {ext}. Supported: {', '.join(sorted(VIDEO_FORMATS))}",
+        })
+
+    upload_dir = request.app.state.upload_dir
+    safe_name = f"{uuid.uuid4().hex[:8]}_{file.filename}"
+    upload_path = os.path.join(upload_dir, safe_name)
+    with open(upload_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+
+    job = request.app.state.job_manager.create_job(
+        job_type="videotr", input_filename=file.filename, settings=job_settings,
+    )
     output_dir = request.app.state.output_dir
     request.app.state.executor.submit(
         adapter.run, job, upload_path, output_dir, job_settings
     )
-
-    templates = request.app.state.templates
     return templates.TemplateResponse("partials/progress.html", {
-        "request": request,
-        "job_id": job.id,
-        "filename": file.filename,
-        "tool": "videotr",
+        "request": request, "job_id": job.id, "filename": file.filename, "tool": "videotr",
     })
 
 

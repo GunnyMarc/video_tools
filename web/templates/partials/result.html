@@ -1,4 +1,25 @@
-{% if result.get("success") %}
+{% if result.get("batch") %}
+<div class="result-card success">
+    <h3>Batch Processing Complete</h3>
+    <div class="result-meta">
+        <dl>
+            <dt>Total Files</dt>
+            <dd>{{ result.total }}</dd>
+            <dt>Succeeded</dt>
+            <dd>{{ result.success_count }}</dd>
+            <dt>Failed</dt>
+            <dd>{{ result.failed_count }}</dd>
+        </dl>
+    </div>
+    <div class="result-content">
+        <ul>
+        {% for r in result.results %}
+            <li>{{ r.file }} — {% if r.success %}OK{% else %}FAILED: {{ r.error }}{% endif %}</li>
+        {% endfor %}
+        </ul>
+    </div>
+</div>
+{% elif result.get("success") %}
 <div class="result-card success">
     <h3>
         {% if job_type == "transtr" %}

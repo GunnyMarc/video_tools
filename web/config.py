@@ -34,6 +34,12 @@ from transtr.config_manager import (
 MARKDOWN_STYLES = ["simple", "timestamped", "detailed", "srt_style"]
 TRANSCRIPT_FORMATS = {".txt", ".md", ".csv", ".rtf", ".tsv"}
 
+INPUT_DIRS = {
+    "videotr": os.path.join(REPO_ROOT, "videotr", "input"),
+    "audiotr": os.path.join(REPO_ROOT, "audiotr", "input"),
+    "transtr": os.path.join(REPO_ROOT, "transtr", "input"),
+}
+
 
 class WebSettings:
     """Mutable settings stored in app.state. Updated via /settings page."""

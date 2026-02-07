@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, UploadFile, File, Form, HTTPException
 from fastapi.responses import HTMLResponse
 from sse_starlette.sse import EventSourceResponse
 
-from web.config import SUMMARIZER_MODELS, MODEL_DISPLAY_LABELS, TRANSCRIPT_FORMATS
+from web.config import SUMMARIZER_MODELS, MODEL_DISPLAY_LABELS, TRANSCRIPT_FORMATS, INPUT_DIRS
 from web.jobs import JobStatus
 from web.adapters.transtr_adapter import TranstrAdapter
 
@@ -36,13 +36,49 @@ async def process_transcript(
     instructions: str = Form("Summarize the following transcript."),
     model: str = Form("llama:latest"),
     file: UploadFile = File(None),
+    batch_process: str = Form(""),
 ):
-    # Get transcript from file upload or text area
+    templates = request.app.state.templates
+    settings = request.app.state.settings
+    job_settings = {
+        "model": model,
+        "ollama_base_url": settings.ollama_base_url,
+    }
+
+    # --- Batch mode ---
+    if batch_process == "on":
+        input_dir = INPUT_DIRS["transtr"]
+        file_entries = []
+        for f in sorted(os.listdir(input_dir)):
+            fpath = os.path.join(input_dir, f)
+            if os.path.isfile(fpath) and os.path.splitext(f)[1].lower() in TRANSCRIPT_FORMATS:
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="replace") as fh:
+                        file_entries.append((f, fh.read()))
+                except Exception:
+                    pass
+        if not file_entries:
+            return templates.TemplateResponse("partials/error.html", {
+                "request": request,
+                "error": "No supported transcript files found in transtr/input/",
+            })
+
+        label = f"Batch ({len(file_entries)} files)"
+        job = request.app.state.job_manager.create_job(
+            job_type="transtr", input_filename=label, settings=job_settings,
+        )
+        request.app.state.executor.submit(
+            adapter.run_batch, job, file_entries, instructions, job_settings
+        )
+        return templates.TemplateResponse("partials/progress.html", {
+            "request": request, "job_id": job.id, "filename": label, "tool": "transtr",
+        })
+
+    # --- Single file / text mode ---
     text = transcript_text.strip()
     if file and file.filename:
         ext = os.path.splitext(file.filename)[1].lower()
         if ext not in TRANSCRIPT_FORMATS:
-            templates = request.app.state.templates
             return templates.TemplateResponse("partials/error.html", {
                 "request": request,
                 "error": f"Unsupported format: {ext}. Supported: {', '.join(sorted(TRANSCRIPT_FORMATS))}",
@@ -51,17 +87,10 @@ async def process_transcript(
         text = content.decode("utf-8", errors="replace")
 
     if not text:
-        templates = request.app.state.templates
         return templates.TemplateResponse("partials/error.html", {
             "request": request,
             "error": "No transcript provided. Paste text or upload a file.",
         })
-
-    settings = request.app.state.settings
-    job_settings = {
-        "model": model,
-        "ollama_base_url": settings.ollama_base_url,
-    }
 
     filename = file.filename if file and file.filename else "pasted text"
     job = request.app.state.job_manager.create_job(
@@ -74,7 +103,6 @@ async def process_transcript(
         adapter.run, job, text, instructions, job_settings
     )
 
-    templates = request.app.state.templates
     return templates.TemplateResponse("partials/progress.html", {
         "request": request,
         "job_id": job.id,

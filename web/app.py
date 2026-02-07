@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from web.config import WebSettings
+from web.config import WebSettings, INPUT_DIRS
 from web.jobs import JobManager
 from web.keystore import KeyStore
 
@@ -27,6 +27,8 @@ async def lifespan(app: FastAPI):
     # Create working directories
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
+    for d in INPUT_DIRS.values():
+        os.makedirs(d, exist_ok=True)
 
     # Shared state
     app.state.settings = WebSettings()

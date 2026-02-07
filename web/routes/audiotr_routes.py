@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request, UploadFile, File, Form, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from sse_starlette.sse import EventSourceResponse
 
-from web.config import WHISPER_MODELS, MARKDOWN_STYLES, AUDIO_FORMATS
+from web.config import WHISPER_MODELS, MARKDOWN_STYLES, AUDIO_FORMATS, INPUT_DIRS
 from web.jobs import JobStatus
 from web.adapters.audiotr_adapter import AudiotrAdapter
 
@@ -36,14 +36,57 @@ async def audiotr_page(request: Request):
 @router.post("/upload")
 async def upload_audio(
     request: Request,
-    file: UploadFile = File(...),
+    file: UploadFile = File(None),
     model: str = Form("base"),
     style: str = Form("timestamped"),
     language: str = Form(""),
+    batch_process: str = Form(""),
 ):
-    ext = os.path.splitext(file.filename or "")[1].lower()
+    templates = request.app.state.templates
+    settings = request.app.state.settings
+    job_settings = {
+        "model": model,
+        "style": style,
+        "language": language if language else settings.get_effective_language(),
+        "device": settings.get_effective_device(),
+        "include_metadata": settings.include_metadata,
+    }
+
+    # --- Batch mode ---
+    if batch_process == "on":
+        input_dir = INPUT_DIRS["audiotr"]
+        file_paths = sorted(
+            os.path.join(input_dir, f)
+            for f in os.listdir(input_dir)
+            if os.path.isfile(os.path.join(input_dir, f))
+            and os.path.splitext(f)[1].lower() in AUDIO_FORMATS
+        )
+        if not file_paths:
+            return templates.TemplateResponse("partials/error.html", {
+                "request": request,
+                "error": f"No supported audio files found in audiotr/input/",
+            })
+
+        label = f"Batch ({len(file_paths)} files)"
+        job = request.app.state.job_manager.create_job(
+            job_type="audiotr", input_filename=label, settings=job_settings,
+        )
+        output_dir = request.app.state.output_dir
+        request.app.state.executor.submit(
+            adapter.run_batch, job, file_paths, output_dir, job_settings
+        )
+        return templates.TemplateResponse("partials/progress.html", {
+            "request": request, "job_id": job.id, "filename": label, "tool": "audiotr",
+        })
+
+    # --- Single file mode ---
+    if not file or not file.filename:
+        return templates.TemplateResponse("partials/error.html", {
+            "request": request, "error": "No file selected.",
+        })
+
+    ext = os.path.splitext(file.filename)[1].lower()
     if ext not in AUDIO_FORMATS:
-        templates = request.app.state.templates
         return templates.TemplateResponse("partials/error.html", {
             "request": request,
             "error": f"Unsupported format: {ext}. Supported: {', '.join(sorted(AUDIO_FORMATS))}",
@@ -56,32 +99,15 @@ async def upload_audio(
         content = await file.read()
         f.write(content)
 
-    settings = request.app.state.settings
-    job_settings = {
-        "model": model,
-        "style": style,
-        "language": language if language else settings.get_effective_language(),
-        "device": settings.get_effective_device(),
-        "include_metadata": settings.include_metadata,
-    }
-
     job = request.app.state.job_manager.create_job(
-        job_type="audiotr",
-        input_filename=file.filename or "unknown",
-        settings=job_settings,
+        job_type="audiotr", input_filename=file.filename, settings=job_settings,
     )
-
     output_dir = request.app.state.output_dir
     request.app.state.executor.submit(
         adapter.run, job, upload_path, output_dir, job_settings
     )
-
-    templates = request.app.state.templates
     return templates.TemplateResponse("partials/progress.html", {
-        "request": request,
-        "job_id": job.id,
-        "filename": file.filename,
-        "tool": "audiotr",
+        "request": request, "job_id": job.id, "filename": file.filename, "tool": "audiotr",
     })
 
 
