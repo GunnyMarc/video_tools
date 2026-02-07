@@ -9,6 +9,10 @@ venv/
 env/
 .virtualenv/
 videotr/videotr/
+web/log/
+web/uploads/
+web/output/
+web/.verba.pid
 videotr/conf/videotr.conf
 transtr/conf/transtr.conf
 audiotr/conf/audiotr.conf
