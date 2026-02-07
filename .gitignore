@@ -8,6 +8,7 @@ __pycache__/
 venv/
 env/
 .virtualenv/
+videotr/videotr/
 videotr/conf/videotr.conf
 transtr/conf/transtr.conf
 audiotr/conf/audiotr.conf
