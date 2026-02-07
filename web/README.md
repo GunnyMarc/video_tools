@@ -22,7 +22,7 @@ pip install -r transtr/requirements.txt
 python -m web.run
 ```
 
-Open **http://localhost:8000** in your browser.
+Open **http://localhost:30319** in your browser.
 
 ## Server Configuration
 
@@ -31,7 +31,7 @@ The server launches via `web/run.py` with the following defaults:
 | Option | Default | Description |
 |--------|---------|-------------|
 | Host | `0.0.0.0` | Binds to all network interfaces |
-| Port | `8000` | HTTP port |
+| Port | `30319` | HTTP port |
 | Reload | `True` | Auto-restart on code changes |
 | Workers | `3` | ThreadPoolExecutor threads for background jobs |
 
