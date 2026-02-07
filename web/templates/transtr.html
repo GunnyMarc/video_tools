@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Transcript Summarization - Verba{% endblock %}
+
+{% block content %}
+<h1>Transcript Summarization</h1>
+<p class="page-desc">Summarize a transcript using a local Ollama model or a cloud LLM.</p>
+
+<div class="card">
+    <form hx-post="/transtr/process"
+          hx-target="#result-area"
+          hx-swap="innerHTML"
+          hx-encoding="multipart/form-data"
+          hx-indicator="#process-indicator">
+
+        <div class="form-group">
+            <label for="file">Upload Transcript File (optional)</label>
+            <input type="file" name="file" id="file" accept="{{ transcript_formats }}">
+            <small>Supported: {{ transcript_formats }}. Or paste text below.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="transcript_text">Or Paste Transcript Text</label>
+            <textarea name="transcript_text" id="transcript_text" rows="8" placeholder="Paste your transcript here..."></textarea>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="model">Summarization Model</label>
+                <select name="model" id="model">
+                    {% for m in models %}
+                    <option value="{{ m }}">{{ model_labels.get(m, m) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="instructions">Instructions</label>
+            <textarea name="instructions" id="instructions" rows="4">Summarize the following transcript. Provide a concise summary with key points and main topics discussed.</textarea>
+            <small>Instructions sent as the system prompt to the LLM.</small>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            <span class="htmx-indicator" id="process-indicator">Processing...</span>
+            <span class="btn-label">Summarize</span>
+        </button>
+    </form>
+</div>
+
+<div id="result-area"></div>
+{% endblock %}

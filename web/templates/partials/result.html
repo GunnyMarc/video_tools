@@ -1,0 +1,76 @@
+{% if result.get("success") %}
+<div class="result-card success">
+    <h3>
+        {% if job_type == "transtr" %}
+        Summarization Complete
+        {% else %}
+        Transcription Complete
+        {% endif %}
+    </h3>
+
+    <div class="result-meta">
+        <dl>
+            <dt>File</dt>
+            <dd>{{ job.input_filename }}</dd>
+
+            {% if job_type in ("videotr", "audiotr") %}
+                {% if result.get("media_info") %}
+                <dt>Duration</dt>
+                <dd>{{ result.media_info.get("duration_formatted", "N/A") }}</dd>
+                {% endif %}
+
+                {% if result.get("language") %}
+                <dt>Language</dt>
+                <dd>{{ result.language }}</dd>
+                {% endif %}
+
+                {% if result.get("word_count") %}
+                <dt>Words</dt>
+                <dd>{{ result.word_count }}</dd>
+                {% endif %}
+
+                {% if result.get("segment_count") %}
+                <dt>Segments</dt>
+                <dd>{{ result.segment_count }}</dd>
+                {% endif %}
+            {% endif %}
+
+            {% if job_type == "transtr" %}
+                {% if result.get("model_used") %}
+                <dt>Model</dt>
+                <dd>{{ result.model_used }}</dd>
+                {% endif %}
+
+                {% if result.get("input_length") %}
+                <dt>Input</dt>
+                <dd>{{ result.input_length }} chars</dd>
+                {% endif %}
+
+                {% if result.get("output_length") %}
+                <dt>Output</dt>
+                <dd>{{ result.output_length }} chars</dd>
+                {% endif %}
+            {% endif %}
+        </dl>
+    </div>
+
+    <div class="result-content">
+        {% if job_type == "transtr" %}
+        <div class="markdown-preview">{{ result.get("summary", "") }}</div>
+        {% else %}
+        <div class="markdown-preview">{{ result.get("markdown_content", "") }}</div>
+        {% endif %}
+    </div>
+
+    <div class="result-actions">
+        {% if job_type in ("videotr", "audiotr") and result.get("output_path") %}
+        <a href="/{{ job_type }}/jobs/{{ job.id }}/download" class="btn btn-primary">Download Markdown</a>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="error-card">
+    <h3>Error</h3>
+    <p>{{ result.get("error", "An unknown error occurred.") }}</p>
+</div>
+{% endif %}

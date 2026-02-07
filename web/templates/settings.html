@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Settings - Verba{% endblock %}
+
+{% block content %}
+<h1>Settings</h1>
+<p class="page-desc">Configure default settings for all Verba tools.</p>
+
+{% if saved %}
+<div class="flash-success">Settings saved successfully.</div>
+{% endif %}
+
+<div class="card">
+    <form hx-post="/settings"
+          hx-target="main"
+          hx-swap="innerHTML"
+          hx-select="main > *">
+
+        <h3 style="margin-bottom: 1rem;">Transcription Defaults</h3>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="whisper_model">Whisper Model</label>
+                <select name="whisper_model" id="whisper_model">
+                    {% for m in whisper_models %}
+                    <option value="{{ m }}" {% if m == settings.whisper_model %}selected{% endif %}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="device">Device</label>
+                <select name="device" id="device">
+                    {% for d in device_choices %}
+                    <option value="{{ d }}" {% if d == settings.device %}selected{% endif %}>{{ d }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="language">Language</label>
+                <input type="text" name="language" id="language" value="{{ settings.language }}" placeholder="auto">
+                <small>2-char code or "auto"</small>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="markdown_style">Markdown Style</label>
+                <select name="markdown_style" id="markdown_style">
+                    {% for s in markdown_styles %}
+                    <option value="{{ s }}" {% if s == settings.markdown_style %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" style="display: flex; align-items: end; padding-bottom: 0.5rem;">
+                <div class="checkbox-group">
+                    <input type="checkbox" name="include_metadata" id="include_metadata" {% if settings.include_metadata %}checked{% endif %}>
+                    <label for="include_metadata" style="margin-bottom: 0;">Include metadata in output</label>
+                </div>
+            </div>
+        </div>
+
+        <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">Summarization</h3>
+
+        <div class="form-group">
+            <label for="ollama_base_url">Ollama Base URL</label>
+            <input type="url" name="ollama_base_url" id="ollama_base_url" value="{{ settings.ollama_base_url }}">
+            <small>Default: http://localhost:11434</small>
+        </div>
+
+        <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">API Keys (for cloud models)</h3>
+
+        <div class="form-group">
+            <label for="anthropic_api_key">Anthropic API Key</label>
+            <input type="password" name="anthropic_api_key" id="anthropic_api_key" placeholder="sk-ant-...">
+            <small>Leave blank to keep current value. Required for Claude models.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="openai_api_key">OpenAI API Key</label>
+            <input type="password" name="openai_api_key" id="openai_api_key" placeholder="sk-...">
+            <small>Leave blank to keep current value. Required for GPT models.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="google_api_key">Google API Key</label>
+            <input type="password" name="google_api_key" id="google_api_key" placeholder="">
+            <small>Leave blank to keep current value. Required for Gemini models.</small>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+    </form>
+</div>
+{% endblock %}

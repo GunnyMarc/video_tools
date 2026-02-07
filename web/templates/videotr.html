@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Video Transcription - Verba{% endblock %}
+
+{% block content %}
+<h1>Video Transcription</h1>
+<p class="page-desc">Upload a video file to transcribe it to markdown using OpenAI Whisper.</p>
+
+<div class="card">
+    <form hx-post="/videotr/upload"
+          hx-target="#result-area"
+          hx-swap="innerHTML"
+          hx-encoding="multipart/form-data"
+          hx-indicator="#upload-indicator">
+
+        <div class="form-group">
+            <label for="file">Video File</label>
+            <input type="file" name="file" id="file" accept="{{ video_accept }}" required>
+            <small>Supported: {{ video_formats }}</small>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="model">Whisper Model</label>
+                <select name="model" id="model">
+                    {% for m in whisper_models %}
+                    <option value="{{ m }}" {% if m == default_model %}selected{% endif %}>{{ m }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="style">Markdown Style</label>
+                <select name="style" id="style">
+                    {% for s in markdown_styles %}
+                    <option value="{{ s }}" {% if s == default_style %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="language">Language</label>
+                <input type="text" name="language" id="language" placeholder="auto" value="">
+                <small>2-char code (en, es, fr) or blank for auto</small>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            <span class="htmx-indicator" id="upload-indicator">Uploading...</span>
+            <span class="btn-label">Transcribe</span>
+        </button>
+    </form>
+</div>
+
+<div id="result-area"></div>
+{% endblock %}

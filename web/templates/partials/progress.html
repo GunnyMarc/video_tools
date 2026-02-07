@@ -1,0 +1,22 @@
+<div class="card progress-container"
+     hx-ext="sse"
+     sse-connect="/{{ tool }}/jobs/{{ job_id }}/stream"
+     sse-close="complete">
+
+    <h3>Processing: {{ filename }}</h3>
+
+    <div sse-swap="progress">
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: 0%"></div>
+        </div>
+        <p class="progress-message">Starting...</p>
+    </div>
+
+    <div sse-swap="error" hx-swap="innerHTML" style="display:none;"></div>
+
+    <div hx-get="/{{ tool }}/jobs/{{ job_id }}/result"
+         hx-trigger="sse:complete"
+         hx-target="#result-area"
+         hx-swap="innerHTML">
+    </div>
+</div>

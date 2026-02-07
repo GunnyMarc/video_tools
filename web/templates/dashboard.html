@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Verba - Dashboard{% endblock %}
+
+{% block content %}
+<h1>Verba</h1>
+<p class="page-desc">Media transcription and summarization suite. Select a tool to get started.</p>
+
+<div class="tool-grid">
+    <a href="/videotr" class="tool-card">
+        <h3>Video Transcription</h3>
+        <p>Transcribe video files to markdown using OpenAI Whisper. Extracts audio, then generates timestamped transcripts.</p>
+        <div class="formats">.mov .mp4 .mkv .mpeg .avi .webm</div>
+    </a>
+
+    <a href="/audiotr" class="tool-card">
+        <h3>Audio Transcription</h3>
+        <p>Transcribe audio files directly to markdown. Smart format conversion skips processing when already compatible.</p>
+        <div class="formats">.mp3 .wav .flac .m4a .ogg .aac .wma .opus .aiff .alac</div>
+    </a>
+
+    <a href="/transtr" class="tool-card">
+        <h3>Transcript Summarization</h3>
+        <p>Summarize transcripts using local Ollama models or cloud LLMs (Claude, GPT-4o, Gemini).</p>
+        <div class="formats">.txt .md .csv .rtf .tsv</div>
+    </a>
+</div>
+
+{% if recent_jobs %}
+<h2 style="margin-top: 2rem;">Recent Jobs</h2>
+{% for job in recent_jobs %}
+<div class="card" style="margin-top: 0.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <strong>{{ job.input_filename }}</strong>
+            <span style="color: var(--color-text-muted); font-size: 0.85rem;">&mdash; {{ job.job_type }}</span>
+        </div>
+        <div>
+            {% if job.status.value == "completed" %}
+            <span style="color: var(--color-success); font-weight: 600;">Completed</span>
+            {% elif job.status.value == "running" %}
+            <span style="color: var(--color-primary); font-weight: 600;">Running ({{ (job.progress * 100)|int }}%)</span>
+            {% elif job.status.value == "failed" %}
+            <span style="color: var(--color-error); font-weight: 600;">Failed</span>
+            {% else %}
+            <span style="color: var(--color-text-muted);">Pending</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
