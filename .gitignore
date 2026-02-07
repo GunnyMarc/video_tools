@@ -9,6 +9,7 @@ venv/
 env/
 .virtualenv/
 videotr/videotr/
+web/webui/
 web/log/
 web/uploads/
 web/output/

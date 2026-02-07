@@ -17,20 +17,13 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 VERBA_VERSION="1.0.0"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VENV_DIR="${SCRIPT_DIR}/.venv"
+WEB_DIR="${SCRIPT_DIR}/web"
+VENV_DIR="${WEB_DIR}/webui"
 PYTHON="${VENV_DIR}/bin/python"
 PIP="${VENV_DIR}/bin/pip"
-PID_FILE="${SCRIPT_DIR}/web/.verba.pid"
-LOG_DIR="${SCRIPT_DIR}/web/log"
+PID_FILE="${WEB_DIR}/.verba.pid"
+LOG_DIR="${WEB_DIR}/log"
 PORT=30319
-
-# Requirement files for each app
-REQ_FILES=(
-    "web/requirements.txt"
-    "videotr/requirements.txt"
-    "audiotr/requirements.txt"
-    "transtr/requirements.txt"
-)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -71,29 +64,24 @@ cmd_start() {
 
     log_info "Starting Verba ..."
 
-    # --- Virtual environment ---
+    # --- Virtual environment (web/webui) ---
     if [[ ! -d "$VENV_DIR" ]]; then
-        log_info "Creating virtual environment ..."
-        python3 -m venv "$VENV_DIR"
+        log_info "Creating virtual environment in web/webui ..."
+        cd "$WEB_DIR"
+        python3 -m venv webui
+        source webui/bin/activate
+        pip install -r requirements.txt
+        pip install -r "${SCRIPT_DIR}/videotr/requirements.txt"
+        pip install -r "${SCRIPT_DIR}/audiotr/requirements.txt"
+        pip install -r "${SCRIPT_DIR}/transtr/requirements.txt"
+        cd "$SCRIPT_DIR"
+        log_info "Dependencies installed."
     fi
 
     if [[ ! -x "$PYTHON" ]]; then
         log_error "Python not found at ${PYTHON}"
         exit 1
     fi
-
-    # --- Install dependencies ---
-    log_info "Installing dependencies ..."
-    for req in "${REQ_FILES[@]}"; do
-        local req_path="${SCRIPT_DIR}/${req}"
-        if [[ -f "$req_path" ]]; then
-            "$PIP" install -q -r "$req_path" 2>&1 | tail -1
-        else
-            log_error "Missing requirements file: ${req}"
-            exit 1
-        fi
-    done
-    log_info "Dependencies installed."
 
     # --- Log directory ---
     mkdir -p "$LOG_DIR"
@@ -209,12 +197,12 @@ cmd_clear_cache() {
 
     local app_dirs=("videotr" "audiotr" "web" "transtr")
 
-    # --- Remove venv ---
+    # --- Remove web/webui venv ---
     if [[ -d "$VENV_DIR" ]]; then
         log_info "Removing virtual environment: ${VENV_DIR}"
         rm -rf "$VENV_DIR"
     else
-        log_info "No virtual environment found."
+        log_info "No virtual environment found at web/webui."
     fi
 
     # --- Remove __pycache__ directories ---
