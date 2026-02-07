@@ -266,7 +266,7 @@ def run_batch_mode(config, cli_model, cli_device, cli_language,
             click.echo(f"  - {r.output_path}")
 
 
-@click.command()
+@click.group(invoke_without_command=True)
 @click.version_option(version="1.0.0", prog_name="video-transcribe")
 @click.option(
     "-m", "--model",
@@ -317,7 +317,9 @@ def run_batch_mode(config, cli_model, cli_device, cli_language,
     is_flag=True,
     help="Remove all __pycache__ directories and exit."
 )
+@click.pass_context
 def main(
+    ctx,
     model: Optional[str],
     device: Optional[str],
     language: Optional[str],
@@ -337,12 +339,24 @@ def main(
     At startup, reads or creates videotr.conf in the conf/ directory.
     Command-line flags override configuration file defaults.
 
+    \b
+    Subcommands:
+        info VIDEO   Display video metadata
+        models       List available Whisper models
+        formats      List supported video formats
+
+    \b
     Examples:
-
         python main.py --model medium --device cuda
-
         python main.py -l en --style detailed
+        python main.py info video.mov
+        python main.py models
+        python main.py formats
     """
+    # If a subcommand was invoked, let it handle everything
+    if ctx.invoked_subcommand is not None:
+        return
+
     if not quiet:
         print_banner()
 
@@ -386,7 +400,7 @@ def main(
     # Step 5: Prompt transcription mode
     mode = prompt_transcription_mode()
 
-    # Step 5: Run the selected mode
+    # Step 6: Run the selected mode
     if mode == "transcribe":
         run_transcribe_mode(
             config, model, device, language,
@@ -399,15 +413,7 @@ def main(
         )
 
 
-# Keep subcommand access for direct invocation
-@click.group()
-@click.version_option(version="1.0.0", prog_name="video-transcribe")
-def cli_group():
-    """Video Transcriber - subcommand interface."""
-    pass
-
-
-@cli_group.command()
+@main.command()
 @click.argument("video", callback=validate_video_path)
 def info(video: str):
     """
@@ -437,7 +443,7 @@ def info(video: str):
         click.echo(f"  Channels: {video_info.get('channels', 'Unknown')}")
 
 
-@cli_group.command()
+@main.command()
 def models():
     """List available Whisper models with descriptions."""
     print_banner()
@@ -465,7 +471,7 @@ def models():
     click.echo("  - Use 'large-v3' for best quality (requires GPU)")
 
 
-@cli_group.command()
+@main.command()
 def formats():
     """List supported video formats."""
     print_banner()
