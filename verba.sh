@@ -8,6 +8,7 @@
 #   ./verba.sh --force-stop   Force kill the application
 #   ./verba.sh --status       Show application status
 #   ./verba.sh --version      Show version information
+#   ./verba.sh --clear-cache  Remove venv and __pycache__ directories
 
 set -euo pipefail
 
@@ -199,6 +200,41 @@ cmd_version() {
     fi
 }
 
+cmd_clear_cache() {
+    # Stop the app first if it's running
+    if is_running; then
+        log_info "Verba is running — stopping before clearing cache ..."
+        cmd_stop
+    fi
+
+    local app_dirs=("videotr" "audiotr" "web" "transtr")
+
+    # --- Remove venv ---
+    if [[ -d "$VENV_DIR" ]]; then
+        log_info "Removing virtual environment: ${VENV_DIR}"
+        rm -rf "$VENV_DIR"
+    else
+        log_info "No virtual environment found."
+    fi
+
+    # --- Remove __pycache__ directories ---
+    for app in "${app_dirs[@]}"; do
+        local app_path="${SCRIPT_DIR}/${app}"
+        if [[ -d "$app_path" ]]; then
+            local count
+            count="$(find "$app_path" -type d -name "__pycache__" 2>/dev/null | wc -l | tr -d ' ')"
+            if [[ "$count" -gt 0 ]]; then
+                find "$app_path" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null
+                log_info "Removed ${count} __pycache__ director(ies) from ${app}/"
+            else
+                log_info "No __pycache__ found in ${app}/"
+            fi
+        fi
+    done
+
+    log_info "Cache cleared."
+}
+
 cmd_help() {
     echo "Usage: $(basename "$0") <command>"
     echo ""
@@ -208,6 +244,7 @@ cmd_help() {
     echo "  --force-stop   Force kill the application"
     echo "  --status       Show application status"
     echo "  --version      Show version information"
+    echo "  --clear-cache  Remove venv and __pycache__ directories"
     echo "  --help         Show this help message"
 }
 
@@ -220,12 +257,13 @@ if [[ $# -eq 0 ]]; then
 fi
 
 case "$1" in
-    --start)      cmd_start      ;;
-    --stop)       cmd_stop       ;;
-    --force-stop) cmd_force_stop ;;
-    --status)     cmd_status     ;;
-    --version)    cmd_version    ;;
-    --help|-h)    cmd_help       ;;
+    --start)       cmd_start       ;;
+    --stop)        cmd_stop        ;;
+    --force-stop)  cmd_force_stop  ;;
+    --status)      cmd_status      ;;
+    --version)     cmd_version     ;;
+    --clear-cache) cmd_clear_cache ;;
+    --help|-h)     cmd_help        ;;
     *)
         log_error "Unknown command: $1"
         cmd_help
