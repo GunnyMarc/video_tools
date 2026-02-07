@@ -1,11 +1,8 @@
 """Settings routes: view and update web application settings."""
 
-import os
-
 from fastapi import APIRouter, Request, Form
-from fastapi.responses import HTMLResponse
 
-from web.config import WHISPER_MODELS, DEVICE_CHOICES, MARKDOWN_STYLES, SUMMARIZER_MODELS
+from web.config import WHISPER_MODELS, DEVICE_CHOICES, MARKDOWN_STYLES
 
 router = APIRouter()
 
@@ -14,6 +11,7 @@ router = APIRouter()
 async def settings_page(request: Request):
     templates = request.app.state.templates
     settings = request.app.state.settings
+    keystore = request.app.state.keystore
     return templates.TemplateResponse("settings.html", {
         "request": request,
         "active": "settings",
@@ -21,6 +19,7 @@ async def settings_page(request: Request):
         "whisper_models": WHISPER_MODELS,
         "device_choices": DEVICE_CHOICES,
         "markdown_styles": MARKDOWN_STYLES,
+        "stored_vendors": keystore.stored_vendors(),
         "saved": False,
     })
 
@@ -34,8 +33,8 @@ async def update_settings(
     markdown_style: str = Form("timestamped"),
     include_metadata: str = Form("on"),
     ollama_base_url: str = Form("http://localhost:11434"),
-    openai_api_key: str = Form(""),
-    google_api_key: str = Form(""),
+    api_vendor: str = Form(""),
+    api_key: str = Form(""),
 ):
     settings = request.app.state.settings
     settings.whisper_model = whisper_model
@@ -45,11 +44,11 @@ async def update_settings(
     settings.include_metadata = include_metadata == "on"
     settings.ollama_base_url = ollama_base_url
 
-    # Set API keys as environment variables if provided
-    if openai_api_key:
-        os.environ["OPENAI_API_KEY"] = openai_api_key
-    if google_api_key:
-        os.environ["GOOGLE_API_KEY"] = google_api_key
+    # Save API key if vendor and key are both provided
+    keystore = request.app.state.keystore
+    if api_vendor and api_key:
+        keystore.save_key(api_vendor, api_key)
+        keystore.apply_to_env()
 
     templates = request.app.state.templates
     return templates.TemplateResponse("settings.html", {
@@ -59,5 +58,6 @@ async def update_settings(
         "whisper_models": WHISPER_MODELS,
         "device_choices": DEVICE_CHOICES,
         "markdown_styles": MARKDOWN_STYLES,
+        "stored_vendors": keystore.stored_vendors(),
         "saved": True,
     })

@@ -236,6 +236,16 @@ cmd_clear_cache() {
         fi
     done
 
+    # --- Remove encrypted API key files ---
+    local key_file="${WEB_DIR}/.verba.key"
+    local keys_dat="${WEB_DIR}/.verba_keys.dat"
+    if [[ -f "$key_file" ]] || [[ -f "$keys_dat" ]]; then
+        rm -f "$key_file" "$keys_dat"
+        log_info "Removed encrypted API key files."
+    else
+        log_info "No API key files found."
+    fi
+
     log_info "Cache cleared."
 }
 

@@ -1,5 +1,7 @@
 /* Verba Web UI — Clean, minimal CSS */
 
+.hidden { display: none; }
+
 :root {
     --color-bg: #f8f9fa;
     --color-surface: #ffffff;

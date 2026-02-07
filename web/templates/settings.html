@@ -66,19 +66,33 @@
             <small>Default: http://localhost:11434</small>
         </div>
 
-        <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">API Keys (for cloud models)</h3>
+        <h3 style="margin-top: 1.5rem; margin-bottom: 1rem;">API Keys</h3>
 
-        <div class="form-group">
-            <label for="openai_api_key">OpenAI API Key</label>
-            <input type="password" name="openai_api_key" id="openai_api_key" placeholder="sk-...">
-            <small>Leave blank to keep current value. Required for GPT models.</small>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="api_vendor">AI Vendor</label>
+                <select name="api_vendor" id="api_vendor"
+                        onchange="document.getElementById('api-key-group').classList.toggle('hidden', this.value === '')">
+                    <option value="">-- Select vendor --</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="google">Google</option>
+                    <option value="ollama">Ollama</option>
+                    <option value="openai">OpenAI</option>
+                </select>
+            </div>
         </div>
 
-        <div class="form-group">
-            <label for="google_api_key">Google API Key</label>
-            <input type="password" name="google_api_key" id="google_api_key" placeholder="">
-            <small>Leave blank to keep current value. Required for Gemini models.</small>
+        <div id="api-key-group" class="form-group hidden">
+            <label for="api_key">API Key</label>
+            <input type="password" name="api_key" id="api_key" placeholder="Enter API key">
+            <small>Encrypted and stored locally. Leave blank to keep current value.</small>
         </div>
+
+        {% if stored_vendors %}
+        <div class="form-group">
+            <small>Keys stored for: {{ stored_vendors | join(", ") }}</small>
+        </div>
+        {% endif %}
 
         <button type="submit" class="btn btn-primary">Save Settings</button>
     </form>

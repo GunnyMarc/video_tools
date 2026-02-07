@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from web.config import WebSettings
 from web.jobs import JobManager
+from web.keystore import KeyStore
 
 WEB_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(WEB_DIR, "templates")
@@ -31,6 +32,9 @@ async def lifespan(app: FastAPI):
     app.state.settings = WebSettings()
     app.state.job_manager = JobManager()
     app.state.executor = ThreadPoolExecutor(max_workers=3)
+    keystore = KeyStore(WEB_DIR)
+    keystore.apply_to_env()
+    app.state.keystore = keystore
     app.state.templates = Jinja2Templates(directory=TEMPLATES_DIR)
     app.state.upload_dir = UPLOAD_DIR
     app.state.output_dir = OUTPUT_DIR
